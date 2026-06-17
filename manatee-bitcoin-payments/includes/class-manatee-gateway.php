@@ -1,0 +1,370 @@
+<?php
+/**
+ * WooCommerce payment gateway.
+ *
+ * @package Manatee_Bitcoin_Payments
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
+	private Manatee_Logger $manatee_logger;
+
+	public function __construct() {
+		$this->id                 = 'manatee_bitcoin';
+		$this->icon               = '';
+		$this->has_fields         = false;
+		$this->method_title       = __( 'Bitcoin via Manatee', 'manatee-bitcoin-payments' );
+		$this->method_description = __( 'Accept Bitcoin payments via the Manatee Bitcoin Payment API.', 'manatee-bitcoin-payments' );
+		$this->supports           = array( 'products' );
+
+		$this->init_form_fields();
+		$this->init_settings();
+
+		$this->title          = $this->get_option( 'title', __( 'Bitcoin', 'manatee-bitcoin-payments' ) );
+		$this->description    = $this->get_option( 'description', __( 'Pay securely with Bitcoin.', 'manatee-bitcoin-payments' ) );
+		$this->enabled        = $this->get_option( 'enabled', 'no' );
+		$this->manatee_logger = new Manatee_Logger( 'yes' === $this->get_option( 'debug_logging', 'no' ) );
+
+		add_action( 'woocommerce_update_options_payment_gateways_' . $this->id, array( $this, 'process_admin_options' ) );
+		add_action( 'woocommerce_admin_order_data_after_billing_address', array( $this, 'render_admin_order_details' ) );
+		add_action( 'woocommerce_receipt_' . $this->id, array( $this, 'receipt_page' ) );
+	}
+
+	/**
+	 * Gateway setting fields.
+	 */
+	public function init_form_fields(): void {
+		$this->form_fields = array(
+			'enabled'                => array(
+				'title'   => __( 'Enable/Disable', 'manatee-bitcoin-payments' ),
+				'type'    => 'checkbox',
+				'label'   => __( 'Enable Bitcoin payments via Manatee', 'manatee-bitcoin-payments' ),
+				'default' => 'no',
+			),
+			'title'                  => array(
+				'title'       => __( 'Title', 'manatee-bitcoin-payments' ),
+				'type'        => 'text',
+				'description' => __( 'Payment method title shown to customers during checkout.', 'manatee-bitcoin-payments' ),
+				'default'     => __( 'Bitcoin', 'manatee-bitcoin-payments' ),
+				'desc_tip'    => true,
+			),
+			'description'            => array(
+				'title'       => __( 'Description', 'manatee-bitcoin-payments' ),
+				'type'        => 'textarea',
+				'description' => __( 'Payment method description shown to customers during checkout.', 'manatee-bitcoin-payments' ),
+				'default'     => __( 'Pay securely with Bitcoin.', 'manatee-bitcoin-payments' ),
+				'desc_tip'    => true,
+			),
+			'api_base_url'           => array(
+				'title'       => __( 'API Base URL', 'manatee-bitcoin-payments' ),
+				'type'        => 'text',
+				'description' => __( 'Base URL of the Manatee Bitcoin Payment API.', 'manatee-bitcoin-payments' ),
+				'default'     => 'https://api.example.com',
+				'desc_tip'    => true,
+			),
+			'api_key'                => array(
+				'title'       => __( 'API Key', 'manatee-bitcoin-payments' ),
+				'type'        => 'password',
+				'description' => __( 'Bearer token used to authenticate with the Manatee API.', 'manatee-bitcoin-payments' ),
+				'default'     => '',
+				'desc_tip'    => true,
+			),
+			'webhook_secret'         => array(
+				'title'       => __( 'Webhook Secret', 'manatee-bitcoin-payments' ),
+				'type'        => 'password',
+				'description' => __( 'Secret used to verify Manatee webhook signatures.', 'manatee-bitcoin-payments' ),
+				'default'     => '',
+				'desc_tip'    => true,
+			),
+			'webhook_url'            => array(
+				'title'       => __( 'Webhook URL', 'manatee-bitcoin-payments' ),
+				'type'        => 'title',
+				'description' => sprintf(
+					/* translators: %s: webhook URL. */
+					__( 'Configure this URL in Manatee: %s', 'manatee-bitcoin-payments' ),
+					'<code>' . esc_html( rest_url( 'manatee/v1/webhook' ) ) . '</code>'
+				),
+			),
+			'confirmations_required' => array(
+				'title'             => __( 'Confirmations Required', 'manatee-bitcoin-payments' ),
+				'type'              => 'number',
+				'description'       => __( 'Manatee API accepts values from 1 to 6.', 'manatee-bitcoin-payments' ),
+				'default'           => 2,
+				'custom_attributes' => array(
+					'min'  => 1,
+					'max'  => 6,
+					'step' => 1,
+				),
+			),
+			'sats_per_currency_unit' => array(
+				'title'             => __( 'Sats per Currency Unit', 'manatee-bitcoin-payments' ),
+				'type'              => 'number',
+				'description'       => __( 'Used to convert the WooCommerce order total into amount_sats because the Manatee API expects satoshis.', 'manatee-bitcoin-payments' ),
+				'default'           => 0,
+				'custom_attributes' => array(
+					'min'  => 0,
+					'step' => 1,
+				),
+			),
+			'order_status_detected'  => array(
+				'title'       => __( 'Order Status When Detected', 'manatee-bitcoin-payments' ),
+				'type'        => 'select',
+				'default'     => 'on-hold',
+				'options'     => $this->get_order_status_options(),
+				'description' => __( 'Status applied when a Bitcoin transaction is detected but not fully confirmed.', 'manatee-bitcoin-payments' ),
+			),
+			'order_status_confirmed' => array(
+				'title'       => __( 'Order Status When Confirmed', 'manatee-bitcoin-payments' ),
+				'type'        => 'select',
+				'default'     => 'processing',
+				'options'     => $this->get_order_status_options(),
+				'description' => __( 'Fallback status if payment_complete cannot be applied.', 'manatee-bitcoin-payments' ),
+			),
+			'payment_expiry_minutes' => array(
+				'title'             => __( 'Payment Expiry Minutes', 'manatee-bitcoin-payments' ),
+				'type'              => 'number',
+				'default'           => 30,
+				'custom_attributes' => array(
+					'min'  => 5,
+					'max'  => 1440,
+					'step' => 1,
+				),
+			),
+			'test_mode'              => array(
+				'title'   => __( 'Test Mode', 'manatee-bitcoin-payments' ),
+				'type'    => 'checkbox',
+				'label'   => __( 'Enable test mode', 'manatee-bitcoin-payments' ),
+				'default' => 'yes',
+			),
+			'debug_logging'          => array(
+				'title'   => __( 'Debug Logging', 'manatee-bitcoin-payments' ),
+				'type'    => 'checkbox',
+				'label'   => __( 'Log debug information in WooCommerce logs', 'manatee-bitcoin-payments' ),
+				'default' => 'no',
+			),
+		);
+	}
+
+	/**
+	 * Sanitize settings before saving.
+	 */
+	public function process_admin_options(): bool {
+		$saved = parent::process_admin_options();
+
+		$settings = get_option( 'woocommerce_' . $this->id . '_settings', array() );
+		if ( is_array( $settings ) ) {
+			$settings = $this->sanitize_gateway_settings( $settings );
+			update_option( 'woocommerce_' . $this->id . '_settings', $settings );
+		}
+
+		return $saved;
+	}
+
+	/**
+	 * Process classic checkout payment.
+	 *
+	 * @param int $order_id Order ID.
+	 * @return array<string,string>
+	 */
+	public function process_payment( $order_id ): array {
+		$order = wc_get_order( $order_id );
+		if ( ! $order ) {
+			wc_add_notice( __( 'Unable to start Bitcoin payment for this order.', 'manatee-bitcoin-payments' ), 'error' );
+			return array( 'result' => 'failure' );
+		}
+
+		try {
+			$client          = $this->get_api_client();
+			$idempotency_key = 'manatee_wc_order_' . $order->get_id() . '_' . $order->get_order_key();
+			$payload         = $this->build_payment_payload( $order );
+			$intent          = $client->create_payment_intent( $payload, $idempotency_key );
+
+			Manatee_Order_Meta::set_payment_intent( $order, $intent );
+			$order->update_status(
+				'on-hold',
+				sprintf(
+					/* translators: %s: payment intent id. */
+					__( 'Awaiting Bitcoin payment via Manatee. Payment Intent: %s', 'manatee-bitcoin-payments' ),
+					sanitize_text_field( (string) $intent['id'] )
+				)
+			);
+
+			if ( ! Manatee_Order_Meta::was_stock_reduced( $order ) ) {
+				wc_reduce_stock_levels( $order->get_id() );
+				Manatee_Order_Meta::set_stock_reduced( $order, true );
+			}
+
+			$order->save();
+
+			if ( WC()->cart ) {
+				WC()->cart->empty_cart();
+			}
+
+			return array(
+				'result'   => 'success',
+				'redirect' => $order->get_checkout_payment_url( true ),
+			);
+		} catch ( RuntimeException $exception ) {
+			$this->manatee_logger->error(
+				'Could not create Manatee payment intent.',
+				array(
+					'order_id' => $order->get_id(),
+					'error'    => $exception->getMessage(),
+				)
+			);
+
+			wc_add_notice( __( 'Bitcoin payment could not be started. Please choose another payment method or try again.', 'manatee-bitcoin-payments' ), 'error' );
+			return array( 'result' => 'failure' );
+		}
+	}
+
+	/**
+	 * Optional receipt page fallback.
+	 */
+	public function receipt_page( $order_id ): void {
+		$order = wc_get_order( $order_id );
+		if ( ! $order ) {
+			return;
+		}
+
+		$address     = (string) $order->get_meta( Manatee_Order_Meta::BITCOIN_ADDRESS, true );
+		$amount_sats = (string) $order->get_meta( Manatee_Order_Meta::AMOUNT_SATS, true );
+		$expires_at  = (string) $order->get_meta( Manatee_Order_Meta::EXPIRES_AT, true );
+
+		if ( '' === $address || '' === $amount_sats ) {
+			return;
+		}
+
+		echo '<section class="manatee-bitcoin-instructions">';
+		echo '<h2>' . esc_html__( 'Pay with Bitcoin', 'manatee-bitcoin-payments' ) . '</h2>';
+		echo '<p>' . esc_html__( 'Send the exact Bitcoin amount to the address below. Your order will update automatically after Manatee detects and confirms the payment.', 'manatee-bitcoin-payments' ) . '</p>';
+		echo '<p><strong>' . esc_html__( 'Amount', 'manatee-bitcoin-payments' ) . ':</strong> ' . esc_html( $amount_sats ) . ' sats</p>';
+		echo '<p><strong>' . esc_html__( 'Bitcoin address', 'manatee-bitcoin-payments' ) . ':</strong><br><code>' . esc_html( $address ) . '</code></p>';
+
+		if ( '' !== $expires_at ) {
+			echo '<p><strong>' . esc_html__( 'Expires at', 'manatee-bitcoin-payments' ) . ':</strong> ' . esc_html( $expires_at ) . '</p>';
+		}
+
+		echo '</section>';
+	}
+
+	/**
+	 * Render Manatee metadata in admin order details.
+	 */
+	public function render_admin_order_details( WC_Order $order ): void {
+		if ( $this->id !== $order->get_payment_method() ) {
+			return;
+		}
+
+		$fields = array(
+			__( 'Manatee Payment Intent', 'manatee-bitcoin-payments' ) => $order->get_meta( Manatee_Order_Meta::PAYMENT_INTENT_ID, true ),
+			__( 'Bitcoin Address', 'manatee-bitcoin-payments' )        => $order->get_meta( Manatee_Order_Meta::BITCOIN_ADDRESS, true ),
+			__( 'Amount Sats', 'manatee-bitcoin-payments' )            => $order->get_meta( Manatee_Order_Meta::AMOUNT_SATS, true ),
+			__( 'Payment Status', 'manatee-bitcoin-payments' )         => $order->get_meta( Manatee_Order_Meta::PAYMENT_STATUS, true ),
+			__( 'TXID', 'manatee-bitcoin-payments' )                   => $order->get_meta( Manatee_Order_Meta::TXID, true ),
+			__( 'Confirmations', 'manatee-bitcoin-payments' )          => $order->get_meta( Manatee_Order_Meta::CONFIRMATIONS, true ),
+		);
+
+		echo '<div class="manatee-order-details">';
+		echo '<h4>' . esc_html__( 'Manatee Bitcoin Payment', 'manatee-bitcoin-payments' ) . '</h4>';
+
+		foreach ( $fields as $label => $value ) {
+			if ( '' === (string) $value ) {
+				continue;
+			}
+
+			printf(
+				'<p><strong>%1$s:</strong> %2$s</p>',
+				esc_html( $label ),
+				esc_html( (string) $value )
+			);
+		}
+
+		echo '</div>';
+	}
+
+	private function build_payment_payload( WC_Order $order ): array {
+		$amount_sats = $this->calculate_amount_sats( $order );
+		if ( $amount_sats <= 0 ) {
+			throw new RuntimeException( 'Sats per currency unit is not configured.' );
+		}
+
+		return array(
+			'amount_sats'                => $amount_sats,
+			'webhook_url'                => rest_url( 'manatee/v1/webhook' ),
+			'required_confirmations'     => $this->get_confirmations_required(),
+			'expires_in'                 => $this->get_payment_expiry_seconds(),
+			'underpayment_tolerance_ppm' => 0,
+			'reference'                  => 'woocommerce_order_' . $order->get_id(),
+		);
+	}
+
+	private function get_api_client(): Manatee_API_Client {
+		return new Manatee_API_Client(
+			$this->get_option( 'api_base_url', 'https://api.example.com' ),
+			$this->get_option( 'api_key', '' ),
+			$this->manatee_logger
+		);
+	}
+
+	private function get_order_status_options(): array {
+		$options = array();
+		foreach ( wc_get_order_statuses() as $status => $label ) {
+			$options[ $this->normalize_order_status_for_storage( $status, 'on-hold' ) ] = $label;
+		}
+
+		return $options;
+	}
+
+	private function sanitize_gateway_settings( array $settings ): array {
+		$settings['enabled']                = $this->sanitize_yes_no( $settings['enabled'] ?? 'no' );
+		$settings['title']                  = isset( $settings['title'] ) ? sanitize_text_field( (string) $settings['title'] ) : __( 'Bitcoin', 'manatee-bitcoin-payments' );
+		$settings['description']            = isset( $settings['description'] ) ? wp_kses_post( (string) $settings['description'] ) : __( 'Pay securely with Bitcoin.', 'manatee-bitcoin-payments' );
+		$settings['api_base_url']           = isset( $settings['api_base_url'] ) ? untrailingslashit( esc_url_raw( (string) $settings['api_base_url'] ) ) : '';
+		$settings['api_key']                = isset( $settings['api_key'] ) ? sanitize_text_field( (string) $settings['api_key'] ) : '';
+		$settings['webhook_secret']         = isset( $settings['webhook_secret'] ) ? sanitize_text_field( (string) $settings['webhook_secret'] ) : '';
+		$settings['confirmations_required'] = isset( $settings['confirmations_required'] ) ? (string) min( 6, max( 1, absint( $settings['confirmations_required'] ) ) ) : '2';
+		$settings['sats_per_currency_unit'] = isset( $settings['sats_per_currency_unit'] ) ? (string) absint( $settings['sats_per_currency_unit'] ) : '0';
+		$settings['order_status_detected']  = $this->normalize_order_status_for_storage( $settings['order_status_detected'] ?? 'on-hold', 'on-hold' );
+		$settings['order_status_confirmed'] = $this->normalize_order_status_for_storage( $settings['order_status_confirmed'] ?? 'processing', 'processing' );
+		$settings['payment_expiry_minutes'] = isset( $settings['payment_expiry_minutes'] ) ? (string) min( 1440, max( 5, absint( $settings['payment_expiry_minutes'] ) ) ) : '30';
+		$settings['test_mode']              = $this->sanitize_yes_no( $settings['test_mode'] ?? 'yes' );
+		$settings['debug_logging']          = $this->sanitize_yes_no( $settings['debug_logging'] ?? 'no' );
+
+		return $settings;
+	}
+
+	private function sanitize_yes_no( $value ): string {
+		return 'yes' === $value ? 'yes' : 'no';
+	}
+
+	private function normalize_order_status_for_storage( $status, string $default ): string {
+		$status = sanitize_key( (string) $status );
+		$status = preg_replace( '/^wc-/', '', $status );
+		if ( ! is_string( $status ) || '' === $status ) {
+			return $default;
+		}
+
+		$wc_status = 'wc-' . $status;
+		return array_key_exists( $wc_status, wc_get_order_statuses() ) ? $status : $default;
+	}
+
+	private function calculate_amount_sats( WC_Order $order ): int {
+		$sats_per_currency_unit = absint( $this->get_option( 'sats_per_currency_unit', 0 ) );
+		if ( 0 === $sats_per_currency_unit ) {
+			return 0;
+		}
+
+		return max( 1, (int) round( (float) $order->get_total() * $sats_per_currency_unit ) );
+	}
+
+	private function get_confirmations_required(): int {
+		return min( 6, max( 1, absint( $this->get_option( 'confirmations_required', 2 ) ) ) );
+	}
+
+	private function get_payment_expiry_seconds(): int {
+		$minutes = min( 1440, max( 5, absint( $this->get_option( 'payment_expiry_minutes', 30 ) ) ) );
+		return $minutes * 60;
+	}
+}

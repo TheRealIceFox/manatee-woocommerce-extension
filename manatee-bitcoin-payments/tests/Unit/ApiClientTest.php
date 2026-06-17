@@ -1,0 +1,90 @@
+<?php
+declare(strict_types=1);
+
+use PHPUnit\Framework\TestCase;
+
+final class ApiClientTest extends TestCase
+{
+	protected function setUp(): void
+	{
+		$GLOBALS['manatee_test_http_requests'] = [];
+		$GLOBALS['manatee_test_logs'] = [];
+		$GLOBALS['manatee_test_http_response'] = [
+			'status' => 200,
+			'body' => json_encode([
+				'id' => 'pay_123',
+				'address' => 'tb1qexample',
+				'amount_sats' => 10000,
+				'status' => 'pending',
+				'expires_at' => '2026-06-17T12:00:00Z',
+			], JSON_THROW_ON_ERROR),
+		];
+	}
+
+	public function testCreatePaymentUsesCurrentBtcPaymentsEndpointAndPayload(): void
+	{
+		$client = new Manatee_API_Client('https://api.example.test/', 'api-secret', new Manatee_Logger(true));
+
+		$result = $client->create_payment_intent([
+			'amount_sats' => 10000,
+			'webhook_url' => 'https://shop.example.test/wp-json/manatee/v1/webhook',
+			'reference' => 'woocommerce_order_42',
+		], 'idem-42');
+
+		self::assertSame('pay_123', $result['id']);
+		self::assertCount(1, $GLOBALS['manatee_test_http_requests']);
+
+		$request = $GLOBALS['manatee_test_http_requests'][0];
+		self::assertSame('POST', $request['method']);
+		self::assertSame('https://api.example.test/v1/btc/payments', $request['url']);
+		self::assertSame('Bearer api-secret', $request['args']['headers']['Authorization']);
+		self::assertSame('idem-42', $request['args']['headers']['Idempotency-Key']);
+		self::assertSame(10000, json_decode($request['args']['body'], true, 512, JSON_THROW_ON_ERROR)['amount_sats']);
+	}
+
+	public function testGetPaymentUsesCurrentBtcPaymentsEndpoint(): void
+	{
+		$client = new Manatee_API_Client('https://api.example.test', 'api-secret', new Manatee_Logger(true));
+
+		$client->get_payment_intent('pay_123');
+
+		self::assertSame('GET', $GLOBALS['manatee_test_http_requests'][0]['method']);
+		self::assertSame('https://api.example.test/v1/btc/payments/pay_123', $GLOBALS['manatee_test_http_requests'][0]['url']);
+	}
+
+	public function testCreatePaymentRejectsIncompleteApiResponse(): void
+	{
+		$GLOBALS['manatee_test_http_response'] = [
+			'status' => 200,
+			'body' => '{"id":"pay_123"}',
+		];
+
+		$this->expectException(RuntimeException::class);
+		$this->expectExceptionMessage('payment id, address, or amount');
+
+		(new Manatee_API_Client('https://api.example.test', 'api-secret', new Manatee_Logger(true)))
+			->create_payment_intent(['amount_sats' => 10000], 'idem-42');
+	}
+
+	public function testHttpErrorsLogOnlyRedactedBodyPreview(): void
+	{
+		$GLOBALS['manatee_test_http_response'] = [
+			'status' => 500,
+			'body' => 'Authorization: Bearer secret-token ' . str_repeat('a', 600),
+		];
+
+		try {
+			(new Manatee_API_Client('https://api.example.test', 'api-secret', new Manatee_Logger(true)))
+				->create_payment_intent(['amount_sats' => 10000], 'idem-42');
+		} catch (RuntimeException) {
+			// Expected.
+		}
+
+		$context = $GLOBALS['manatee_test_logs'][0]['context']['context'];
+		self::assertSame('/v1/btc/payments', $context['endpoint_path']);
+		self::assertSame(500, $context['status_code']);
+		self::assertStringContainsString('Bearer ***', $context['body_preview']);
+		self::assertLessThanOrEqual(500, strlen($context['body_preview']));
+	}
+}
+

@@ -1,0 +1,337 @@
+<?php
+declare(strict_types=1);
+
+if (!defined('ABSPATH')) {
+	define('ABSPATH', __DIR__);
+}
+define('MINUTE_IN_SECONDS', 60);
+define('WEEK_IN_SECONDS', 7 * 24 * 60 * 60);
+
+$GLOBALS['manatee_test_http_requests'] = [];
+$GLOBALS['manatee_test_http_response'] = [
+	'status' => 200,
+	'body' => '{}',
+];
+$GLOBALS['manatee_test_logs'] = [];
+$GLOBALS['manatee_test_options'] = [];
+$GLOBALS['manatee_test_orders'] = [];
+$GLOBALS['manatee_test_transients'] = [];
+$GLOBALS['manatee_test_stock_increases'] = [];
+
+class WP_Error {
+	public function __construct(private readonly string $message)
+	{
+	}
+
+	public function get_error_message(): string
+	{
+		return $this->message;
+	}
+}
+
+class WC_Order {
+	private array $meta = [];
+	private array $notes = [];
+	private array $statusUpdates = [];
+	private bool $saved = false;
+	private bool $paymentCompleted = false;
+
+	public function __construct(
+		private readonly int $id = 1,
+		private string $status = 'pending',
+		private bool $paid = false
+	) {
+	}
+
+	public function get_meta($key, $single = true)
+	{
+		return $this->meta[$key] ?? '';
+	}
+
+	public function update_meta_data($key, $value): void
+	{
+		$this->meta[$key] = $value;
+	}
+
+	public function get_id(): int
+	{
+		return $this->id;
+	}
+
+	public function has_status($status): bool
+	{
+		$statuses = is_array($status) ? $status : [$status];
+		return in_array($this->status, $statuses, true);
+	}
+
+	public function update_status(string $status): void
+	{
+		$this->status = $status;
+		$this->statusUpdates[] = $status;
+	}
+
+	public function get_status(): string
+	{
+		return $this->status;
+	}
+
+	public function is_paid(): bool
+	{
+		return $this->paid;
+	}
+
+	public function payment_complete($transaction_id = ''): void
+	{
+		$this->paid = true;
+		$this->paymentCompleted = true;
+		$this->status = 'processing';
+	}
+
+	public function was_payment_completed(): bool
+	{
+		return $this->paymentCompleted;
+	}
+
+	public function add_order_note(string $note): void
+	{
+		$this->notes[] = $note;
+	}
+
+	public function get_notes(): array
+	{
+		return $this->notes;
+	}
+
+	public function get_status_updates(): array
+	{
+		return $this->statusUpdates;
+	}
+
+	public function save(): void
+	{
+		$this->saved = true;
+	}
+
+	public function was_saved(): bool
+	{
+		return $this->saved;
+	}
+}
+
+class WP_REST_Request {
+	public function __construct(private readonly string $body, private readonly array $headers = [])
+	{
+	}
+
+	public function get_body(): string
+	{
+		return $this->body;
+	}
+
+	public function get_header(string $name): string
+	{
+		$normalized = strtolower($name);
+		foreach ($this->headers as $header => $value) {
+			if (strtolower((string) $header) === $normalized) {
+				return (string) $value;
+			}
+		}
+
+		return '';
+	}
+}
+
+class WP_REST_Response {
+	public function __construct(private readonly array $data, private readonly int $status)
+	{
+	}
+
+	public function get_data(): array
+	{
+		return $this->data;
+	}
+
+	public function get_status(): int
+	{
+		return $this->status;
+	}
+}
+
+if (!function_exists('sanitize_text_field')) {
+	function sanitize_text_field($value): string
+	{
+		return trim(strip_tags((string) $value));
+	}
+}
+
+if (!function_exists('__')) {
+	function __($text, $domain = 'default'): string
+	{
+		return (string) $text;
+	}
+}
+
+if (!function_exists('get_option')) {
+	function get_option($option, $default = false)
+	{
+		return $GLOBALS['manatee_test_options'][$option] ?? $default;
+	}
+}
+
+if (!function_exists('get_transient')) {
+	function get_transient($transient)
+	{
+		return $GLOBALS['manatee_test_transients'][$transient] ?? false;
+	}
+}
+
+if (!function_exists('set_transient')) {
+	function set_transient($transient, $value, $expiration = 0): bool
+	{
+		$GLOBALS['manatee_test_transients'][$transient] = $value;
+		return true;
+	}
+}
+
+if (!function_exists('sanitize_key')) {
+	function sanitize_key($value): string
+	{
+		return preg_replace('/[^a-z0-9_\-]/', '', strtolower((string) $value)) ?? '';
+	}
+}
+
+if (!function_exists('esc_url_raw')) {
+	function esc_url_raw($value): string
+	{
+		return trim((string) $value);
+	}
+}
+
+if (!function_exists('absint')) {
+	function absint($value): int
+	{
+		return abs((int) $value);
+	}
+}
+
+if (!function_exists('untrailingslashit')) {
+	function untrailingslashit($value): string
+	{
+		return rtrim((string) $value, '/');
+	}
+}
+
+if (!function_exists('wp_json_encode')) {
+	function wp_json_encode($value): string
+	{
+		return json_encode($value, JSON_THROW_ON_ERROR);
+	}
+}
+
+if (!function_exists('is_wp_error')) {
+	function is_wp_error($value): bool
+	{
+		return $value instanceof WP_Error;
+	}
+}
+
+if (!function_exists('wp_remote_post')) {
+	function wp_remote_post($url, $args)
+	{
+		$GLOBALS['manatee_test_http_requests'][] = [
+			'method' => 'POST',
+			'url' => $url,
+			'args' => $args,
+		];
+
+		return $GLOBALS['manatee_test_http_response'];
+	}
+}
+
+if (!function_exists('wp_remote_get')) {
+	function wp_remote_get($url, $args)
+	{
+		$GLOBALS['manatee_test_http_requests'][] = [
+			'method' => 'GET',
+			'url' => $url,
+			'args' => $args,
+		];
+
+		return $GLOBALS['manatee_test_http_response'];
+	}
+}
+
+if (!function_exists('wp_remote_retrieve_response_code')) {
+	function wp_remote_retrieve_response_code($response): int
+	{
+		return (int) ($response['status'] ?? 0);
+	}
+}
+
+if (!function_exists('wp_remote_retrieve_body')) {
+	function wp_remote_retrieve_body($response): string
+	{
+		return (string) ($response['body'] ?? '');
+	}
+}
+
+if (!function_exists('wc_get_logger')) {
+	function wc_get_logger(): object
+	{
+		return new class {
+			public function log(string $level, string $message, array $context = []): void
+			{
+				$GLOBALS['manatee_test_logs'][] = compact('level', 'message', 'context');
+			}
+		};
+	}
+}
+
+if (!function_exists('wc_get_order')) {
+	function wc_get_order($order_id)
+	{
+		return $GLOBALS['manatee_test_orders'][(int) $order_id] ?? false;
+	}
+}
+
+if (!function_exists('wc_get_orders')) {
+	function wc_get_orders(array $args): array
+	{
+		$metaKey = $args['meta_key'] ?? null;
+		$metaValue = $args['meta_value'] ?? null;
+
+		foreach ($GLOBALS['manatee_test_orders'] as $order) {
+			if ($order instanceof WC_Order && $metaKey !== null && $order->get_meta($metaKey, true) === $metaValue) {
+				return [$order];
+			}
+		}
+
+		return [];
+	}
+}
+
+if (!function_exists('wc_get_order_statuses')) {
+	function wc_get_order_statuses(): array
+	{
+		return [
+			'wc-pending' => 'Pending payment',
+			'wc-on-hold' => 'On hold',
+			'wc-processing' => 'Processing',
+			'wc-completed' => 'Completed',
+			'wc-cancelled' => 'Cancelled',
+			'wc-failed' => 'Failed',
+		];
+	}
+}
+
+if (!function_exists('wc_maybe_increase_stock_levels')) {
+	function wc_maybe_increase_stock_levels($order_id): void
+	{
+		$GLOBALS['manatee_test_stock_increases'][] = (int) $order_id;
+	}
+}
+
+require_once __DIR__ . '/../includes/class-manatee-logger.php';
+require_once __DIR__ . '/../includes/class-manatee-api-client.php';
+require_once __DIR__ . '/../includes/class-manatee-order-meta.php';
+require_once __DIR__ . '/../includes/class-manatee-webhook-controller.php';

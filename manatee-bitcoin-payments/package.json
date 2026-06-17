@@ -1,0 +1,11 @@
+{
+  "name": "manatee-bitcoin-payments",
+  "version": "0.1.0",
+  "private": true,
+  "description": "WooCommerce Blocks preparation for Manatee Bitcoin Payments.",
+  "scripts": {
+    "build": "echo \"No build step configured yet. assets/js/blocks.js is loaded directly.\"",
+    "start": "echo \"No watcher configured yet. Add @wordpress/scripts when Blocks support is expanded.\""
+  }
+}
+

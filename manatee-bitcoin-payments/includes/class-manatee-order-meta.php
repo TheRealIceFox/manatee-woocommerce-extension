@@ -1,0 +1,76 @@
+<?php
+/**
+ * Order meta helper.
+ *
+ * @package Manatee_Bitcoin_Payments
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+class Manatee_Order_Meta {
+	public const PAYMENT_INTENT_ID = '_manatee_payment_intent_id';
+	public const BITCOIN_ADDRESS   = '_manatee_bitcoin_address';
+	public const AMOUNT_SATS       = '_manatee_amount_sats';
+	public const PAYMENT_STATUS    = '_manatee_payment_status';
+	public const EXPIRES_AT        = '_manatee_expires_at';
+	public const TXID              = '_manatee_txid';
+	public const CONFIRMATIONS     = '_manatee_confirmations';
+	public const STOCK_REDUCED     = '_manatee_stock_reduced';
+	public const STOCK_RESTORED    = '_manatee_stock_restored';
+
+	public static function get_payment_intent_id( WC_Order $order ): string {
+		return (string) $order->get_meta( self::PAYMENT_INTENT_ID, true );
+	}
+
+	public static function set_payment_intent( WC_Order $order, array $intent ): void {
+		if ( isset( $intent['id'] ) ) {
+			$order->update_meta_data( self::PAYMENT_INTENT_ID, sanitize_text_field( (string) $intent['id'] ) );
+		}
+
+		if ( isset( $intent['address'] ) ) {
+			$order->update_meta_data( self::BITCOIN_ADDRESS, sanitize_text_field( (string) $intent['address'] ) );
+		} elseif ( isset( $intent['bitcoin_address'] ) ) {
+			$order->update_meta_data( self::BITCOIN_ADDRESS, sanitize_text_field( (string) $intent['bitcoin_address'] ) );
+		}
+
+		if ( isset( $intent['amount_sats'] ) ) {
+			$order->update_meta_data( self::AMOUNT_SATS, absint( $intent['amount_sats'] ) );
+		}
+
+		if ( isset( $intent['status'] ) ) {
+			self::set_status( $order, (string) $intent['status'] );
+		}
+
+		if ( isset( $intent['expires_at'] ) ) {
+			$order->update_meta_data( self::EXPIRES_AT, sanitize_text_field( (string) $intent['expires_at'] ) );
+		}
+	}
+
+	public static function set_status( WC_Order $order, string $status ): void {
+		$order->update_meta_data( self::PAYMENT_STATUS, sanitize_text_field( $status ) );
+	}
+
+	public static function set_txid( WC_Order $order, string $txid ): void {
+		$order->update_meta_data( self::TXID, sanitize_text_field( $txid ) );
+	}
+
+	public static function set_confirmations( WC_Order $order, int $confirmations ): void {
+		$order->update_meta_data( self::CONFIRMATIONS, max( 0, $confirmations ) );
+	}
+
+	public static function set_stock_reduced( WC_Order $order, bool $reduced ): void {
+		$order->update_meta_data( self::STOCK_REDUCED, $reduced ? 'yes' : 'no' );
+	}
+
+	public static function was_stock_reduced( WC_Order $order ): bool {
+		return 'yes' === $order->get_meta( self::STOCK_REDUCED, true );
+	}
+
+	public static function set_stock_restored( WC_Order $order, bool $restored ): void {
+		$order->update_meta_data( self::STOCK_RESTORED, $restored ? 'yes' : 'no' );
+	}
+
+	public static function was_stock_restored( WC_Order $order ): bool {
+		return 'yes' === $order->get_meta( self::STOCK_RESTORED, true );
+	}
+}

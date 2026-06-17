@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<ruleset name="Manatee Bitcoin Payments">
+	<description>WordPress Coding Standards for Manatee Bitcoin Payments.</description>
+	<file>.</file>
+	<exclude-pattern>vendor/*</exclude-pattern>
+	<exclude-pattern>node_modules/*</exclude-pattern>
+	<arg name="extensions" value="php"/>
+	<arg name="colors"/>
+	<rule ref="WordPress"/>
+	<rule ref="PHPCompatibilityWP"/>
+	<config name="testVersion" value="8.1-"/>
+</ruleset>
+

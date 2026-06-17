@@ -1,0 +1,58 @@
+services:
+  db:
+    image: mariadb:10.11
+    container_name: manatee-wc-db
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: wordpress
+      MYSQL_USER: wordpress
+      MYSQL_PASSWORD: wordpress
+      MYSQL_ROOT_PASSWORD: root
+    volumes:
+      - wc_db_data:/var/lib/mysql
+    ports:
+      - "3307:3306"
+
+  wordpress:
+    image: wordpress:php8.2-apache
+    container_name: manatee-wc-wordpress
+    restart: unless-stopped
+    depends_on:
+      - db
+    environment:
+      WORDPRESS_DB_HOST: db:3306
+      WORDPRESS_DB_USER: wordpress
+      WORDPRESS_DB_PASSWORD: wordpress
+      WORDPRESS_DB_NAME: wordpress
+      WORDPRESS_DEBUG: "1"
+      WORDPRESS_CONFIG_EXTRA: |
+        define('WP_DEBUG', true);
+        define('WP_DEBUG_LOG', true);
+        define('WP_DEBUG_DISPLAY', false);
+        define('SCRIPT_DEBUG', true);
+    volumes:
+      - wc_wp_data:/var/www/html
+      - ./manatee-bitcoin-payments:/var/www/html/wp-content/plugins/manatee-bitcoin-payments
+    ports:
+      - "8080:80"
+
+  wpcli:
+    image: wordpress:cli-php8.2
+    container_name: manatee-wc-wpcli
+    depends_on:
+      - db
+      - wordpress
+    user: "33:33"
+    environment:
+      WORDPRESS_DB_HOST: db:3306
+      WORDPRESS_DB_USER: wordpress
+      WORDPRESS_DB_PASSWORD: wordpress
+      WORDPRESS_DB_NAME: wordpress
+    volumes:
+      - wc_wp_data:/var/www/html
+      - ./manatee-bitcoin-payments:/var/www/html/wp-content/plugins/manatee-bitcoin-payments
+    entrypoint: ["wp"]
+
+volumes:
+  wc_db_data:
+  wc_wp_data:
