@@ -1,0 +1,150 @@
+# Manatee Bitcoin Payments for WooCommerce
+
+This repository contains the WooCommerce extension for accepting Bitcoin payments through the Manatee Bitcoin Payment API.
+
+The distributable WordPress plugin lives in `manatee-bitcoin-payments/`. Repository-level files such as Docker, CI, and development documentation live in this root directory.
+
+## Repository Layout
+
+```text
+.
+├── .gitea/workflows/tests.yml
+├── docker-compose.yaml
+├── seed-products.sh
+└── manatee-bitcoin-payments/
+    ├── assets/
+    ├── includes/
+    ├── languages/
+    ├── tests/
+    ├── composer.json
+    ├── manatee-bitcoin-payments.php
+    ├── phpunit.xml.dist
+    └── readme.txt
+```
+
+`readme.txt` remains inside the plugin directory because it is the WordPress plugin readme format. This root `README.md` documents development, testing, and CI.
+
+## Plugin Overview
+
+The plugin adds a WooCommerce payment gateway with ID `manatee_bitcoin`.
+
+Checkout flow:
+
+1. The customer selects Bitcoin at checkout.
+2. The plugin creates a Manatee Bitcoin payment via `POST /v1/btc/payments`.
+3. The returned payment ID, address, amount, status, and expiry are stored on the WooCommerce order through WooCommerce CRUD metadata.
+4. The order is moved to `on-hold`, stock is reduced once, and the cart is emptied.
+5. The customer is shown local Bitcoin payment instructions inside WooCommerce.
+6. Webhooks update the order asynchronously.
+
+Because the Manatee API expects satoshis, configure `Sats per Currency Unit` in the gateway settings. For example, if the store currency is EUR and the current quote is 1 EUR = 1700 sats, set this value to `1700`.
+
+## Important Classes
+
+* `Manatee_Plugin` bootstraps includes, gateway registration, REST routes, translations, and Blocks preparation.
+* `Manatee_Bitcoin_Gateway` owns WooCommerce settings and classic checkout processing.
+* `Manatee_API_Client` wraps `wp_remote_post()` and `wp_remote_get()` for Manatee endpoints.
+* `Manatee_Webhook_Controller` verifies signatures, deduplicates events, matches payments to orders, and updates order state.
+* `Manatee_Order_Meta` centralizes order meta keys and uses WooCommerce CRUD.
+* `Manatee_Logger` writes WooCommerce logs with recursive secret redaction.
+
+## Webhook Security
+
+Webhook endpoint:
+
+```text
+POST /wp-json/manatee/v1/webhook
+```
+
+Required headers:
+
+* `X-Event-ID`: unique event delivery ID
+* `X-Event-Type`: event type such as `payment.detected`
+* `X-Signature`: `sha256=<hex hmac>`
+
+The HMAC SHA256 signature is calculated over the exact raw request body with the configured webhook secret.
+
+The plugin rejects missing secrets, invalid signatures, invalid JSON, and missing required fields before order mutation. Unknown but correctly signed events return `200 ignored` without changing an order. Duplicate event IDs return `200` without duplicate notes or state changes.
+
+## Local Development
+
+Start the local WordPress/WooCommerce environment from the repository root:
+
+```sh
+docker compose up -d
+```
+
+The plugin directory is mounted into WordPress:
+
+```text
+./manatee-bitcoin-payments:/var/www/html/wp-content/plugins/manatee-bitcoin-payments
+```
+
+After WordPress is available, activate WooCommerce and this plugin in the admin area. Configure:
+
+* API Base URL
+* API Key
+* Webhook Secret
+* Sats per Currency Unit
+* Order status mapping
+
+## Tests
+
+Install development dependencies from the plugin directory:
+
+```sh
+cd manatee-bitcoin-payments
+composer install
+composer test
+```
+
+Additional checks:
+
+```sh
+composer lint
+node --check assets/js/blocks.js
+```
+
+The PHPUnit suite covers the current `/v1/btc/payments` API contract, WooCommerce order meta persistence, recursive log redaction, and hardened webhook behavior for invalid secrets, unknown events, duplicate events, payment ID mismatches, paid-order terminal events, and late confirmations after cancelled orders.
+
+## CI
+
+Gitea Actions are configured in `.gitea/workflows/tests.yml` and run on every push.
+
+The workflow performs:
+
+* PHP 8.3 setup
+* Composer validation
+* Composer dependency installation
+* PHP syntax linting
+* JavaScript syntax check for `assets/js/blocks.js`
+* PHPUnit
+
+## Packaging
+
+The WordPress plugin package should contain the contents of `manatee-bitcoin-payments/`, not this full repository root.
+
+Do not include development-only artifacts such as:
+
+* `vendor/`
+* `.phpunit.cache/`
+* `node_modules/`
+* local logs
+* Docker volumes
+
+## Checkout Blocks
+
+`assets/js/blocks.js` and `Manatee_Blocks_Payment_Method` provide initial payment method registration for WooCommerce Blocks. Classic checkout remains the primary supported path.
+
+Open production tasks for Blocks support:
+
+* Add a proper `@wordpress/scripts` build.
+* Replace the direct script with translated React components.
+* Add end-to-end tests against WooCommerce Blocks checkout.
+
+## TODO
+
+* Replace placeholder Plugin URI and author metadata.
+* Generate a complete POT file with WP-CLI or WordPress i18n tools.
+* Add WooCommerce integration tests against a real WordPress/WooCommerce test environment.
+* Expand Checkout Blocks support beyond the initial direct script.
