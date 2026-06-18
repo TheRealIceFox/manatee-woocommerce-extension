@@ -34,7 +34,7 @@ Checkout flow:
 2. The plugin creates a Manatee Bitcoin payment via `POST /v1/btc/payments`.
 3. The returned payment ID, address, amount, status, and expiry are stored on the WooCommerce order through WooCommerce CRUD metadata.
 4. The order is moved to `on-hold`, stock is reduced once, and the cart is emptied.
-5. The customer is shown local Bitcoin payment instructions inside WooCommerce.
+5. The customer is redirected to the WooCommerce order received page and shown local Bitcoin payment instructions.
 6. Webhooks update the order asynchronously.
 
 Because the Manatee API expects satoshis, configure `Sats per Currency Unit` in the gateway settings. For example, if the store currency is EUR and the current quote is 1 EUR = 1700 sats, set this value to `1700`.
@@ -85,8 +85,25 @@ After WordPress is available, activate WooCommerce and this plugin in the admin 
 * API Base URL
 * API Key
 * Webhook Secret
+* Webhook URL Override, if the automatically generated WordPress URL is not reachable by the API
 * Sats per Currency Unit
 * Order status mapping
+
+When the Manatee API runs on the host or through the API test Docker stack with port `8080` published, use this API base URL inside WooCommerce:
+
+```text
+http://host.docker.internal:8080
+```
+
+Do not use `0.0.0.0` as API Base URL. `0.0.0.0` is a server bind address, not a client destination. The WooCommerce container resolves `host.docker.internal` through the Compose `host-gateway` mapping.
+
+For local end-to-end testing with the Manatee API test stack, configure the webhook override as:
+
+```text
+http://host.docker.internal:8081/wp-json/manatee/v1/webhook
+```
+
+This override is sent to the Manatee API as `webhook_url`. It must still point to this WooCommerce webhook endpoint; it only changes the externally reachable host name.
 
 ## Tests
 

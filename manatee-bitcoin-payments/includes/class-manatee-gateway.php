@@ -29,6 +29,7 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 		add_action( 'woocommerce_update_options_payment_gateways_' . $this->id, array( $this, 'process_admin_options' ) );
 		add_action( 'woocommerce_admin_order_data_after_billing_address', array( $this, 'render_admin_order_details' ) );
 		add_action( 'woocommerce_receipt_' . $this->id, array( $this, 'receipt_page' ) );
+		add_action( 'woocommerce_thankyou_' . $this->id, array( $this, 'thankyou_page' ) );
 	}
 
 	/**
@@ -78,13 +79,20 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 				'desc_tip'    => true,
 			),
 			'webhook_url'            => array(
-				'title'       => __( 'Webhook URL', 'manatee-bitcoin-payments' ),
+				'title'       => __( 'Default Webhook URL', 'manatee-bitcoin-payments' ),
 				'type'        => 'title',
 				'description' => sprintf(
 					/* translators: %s: webhook URL. */
-					__( 'Configure this URL in Manatee: %s', 'manatee-bitcoin-payments' ),
+					__( 'Used when no override is configured: %s', 'manatee-bitcoin-payments' ),
 					'<code>' . esc_html( rest_url( 'manatee/v1/webhook' ) ) . '</code>'
 				),
+			),
+			'webhook_url_override'   => array(
+				'title'       => __( 'Webhook URL Override', 'manatee-bitcoin-payments' ),
+				'type'        => 'text',
+				'description' => __( 'Optional absolute webhook URL sent to Manatee. Leave empty to use the default WordPress REST URL. The URL must point to this shop endpoint: /wp-json/manatee/v1/webhook.', 'manatee-bitcoin-payments' ),
+				'default'     => '',
+				'desc_tip'    => true,
 			),
 			'confirmations_required' => array(
 				'title'             => __( 'Confirmations Required', 'manatee-bitcoin-payments' ),
@@ -203,7 +211,7 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 
 			return array(
 				'result'   => 'success',
-				'redirect' => $order->get_checkout_payment_url( true ),
+				'redirect' => $this->get_return_url( $order ),
 			);
 		} catch ( RuntimeException $exception ) {
 			$this->manatee_logger->error(
@@ -223,6 +231,17 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 	 * Optional receipt page fallback.
 	 */
 	public function receipt_page( $order_id ): void {
+		$this->render_payment_instructions( $order_id );
+	}
+
+	/**
+	 * Render payment instructions on the order received page.
+	 */
+	public function thankyou_page( $order_id ): void {
+		$this->render_payment_instructions( $order_id );
+	}
+
+	private function render_payment_instructions( $order_id ): void {
 		$order = wc_get_order( $order_id );
 		if ( ! $order ) {
 			return;
@@ -292,7 +311,7 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 
 		return array(
 			'amount_sats'                => $amount_sats,
-			'webhook_url'                => rest_url( 'manatee/v1/webhook' ),
+			'webhook_url'                => $this->get_webhook_url(),
 			'required_confirmations'     => $this->get_confirmations_required(),
 			'expires_in'                 => $this->get_payment_expiry_seconds(),
 			'underpayment_tolerance_ppm' => 0,
@@ -324,6 +343,7 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 		$settings['api_base_url']           = isset( $settings['api_base_url'] ) ? untrailingslashit( esc_url_raw( (string) $settings['api_base_url'] ) ) : '';
 		$settings['api_key']                = isset( $settings['api_key'] ) ? sanitize_text_field( (string) $settings['api_key'] ) : '';
 		$settings['webhook_secret']         = isset( $settings['webhook_secret'] ) ? sanitize_text_field( (string) $settings['webhook_secret'] ) : '';
+		$settings['webhook_url_override']   = isset( $settings['webhook_url_override'] ) ? $this->sanitize_optional_http_url( (string) $settings['webhook_url_override'] ) : '';
 		$settings['confirmations_required'] = isset( $settings['confirmations_required'] ) ? (string) min( 6, max( 1, absint( $settings['confirmations_required'] ) ) ) : '2';
 		$settings['sats_per_currency_unit'] = isset( $settings['sats_per_currency_unit'] ) ? (string) absint( $settings['sats_per_currency_unit'] ) : '0';
 		$settings['order_status_detected']  = $this->normalize_order_status_for_storage( $settings['order_status_detected'] ?? 'on-hold', 'on-hold' );
@@ -337,6 +357,21 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 
 	private function sanitize_yes_no( $value ): string {
 		return 'yes' === $value ? 'yes' : 'no';
+	}
+
+	private function sanitize_optional_http_url( string $url ): string {
+		$url = trim( $url );
+		if ( '' === $url ) {
+			return '';
+		}
+
+		$sanitized = esc_url_raw( $url );
+		if ( '' === $sanitized ) {
+			return '';
+		}
+
+		$scheme = parse_url( $sanitized, PHP_URL_SCHEME );
+		return in_array( strtolower( (string) $scheme ), array( 'http', 'https' ), true ) ? $sanitized : '';
 	}
 
 	private function normalize_order_status_for_storage( $status, string $default ): string {
@@ -357,6 +392,11 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 		}
 
 		return max( 1, (int) round( (float) $order->get_total() * $sats_per_currency_unit ) );
+	}
+
+	private function get_webhook_url(): string {
+		$override = $this->sanitize_optional_http_url( (string) $this->get_option( 'webhook_url_override', '' ) );
+		return '' !== $override ? $override : rest_url( 'manatee/v1/webhook' );
 	}
 
 	private function get_confirmations_required(): int {
