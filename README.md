@@ -34,7 +34,7 @@ Checkout flow:
 2. The plugin creates a Manatee Bitcoin payment via `POST /v1/btc/payments`.
 3. The returned payment ID, address, amount, status, and expiry are stored on the WooCommerce order through WooCommerce CRUD metadata.
 4. The order is moved to `on-hold`, stock is reduced once, and the cart is emptied.
-5. The customer is redirected to the WooCommerce order received page and shown local Bitcoin payment instructions.
+5. The customer is redirected to the WooCommerce order received page and shown local Bitcoin payment instructions with a Bitcoin URI, QR code, status, amount, address, and expiry.
 6. Webhooks update the order asynchronously.
 
 Because the Manatee API expects satoshis, configure `Sats per Currency Unit` in the gateway settings. For example, if the store currency is EUR and the current quote is 1 EUR = 1700 sats, set this value to `1700`.
@@ -46,6 +46,7 @@ Because the Manatee API expects satoshis, configure `Sats per Currency Unit` in 
 * `Manatee_API_Client` wraps `wp_remote_post()` and `wp_remote_get()` for Manatee endpoints.
 * `Manatee_Webhook_Controller` verifies signatures, deduplicates events, matches payments to orders, and updates order state.
 * `Manatee_Order_Meta` centralizes order meta keys and uses WooCommerce CRUD.
+* `Manatee_QR_Code` generates local SVG QR codes for Bitcoin payment URIs without calling a third-party QR service.
 * `Manatee_Logger` writes WooCommerce logs with recursive secret redaction.
 
 ## Webhook Security

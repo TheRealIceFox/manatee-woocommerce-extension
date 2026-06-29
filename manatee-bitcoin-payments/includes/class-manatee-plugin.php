@@ -37,6 +37,7 @@ class Manatee_Plugin {
 		add_action( 'rest_api_init', array( $this, 'register_webhook_route' ) );
 		add_action( 'woocommerce_blocks_loaded', array( $this, 'register_blocks_support' ) );
 		add_action( 'wp_enqueue_scripts', array( $this, 'register_blocks_asset' ) );
+		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_frontend_assets' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_assets' ) );
 
 		Manatee_Admin_Notices::init();
@@ -49,6 +50,7 @@ class Manatee_Plugin {
 		$files = array(
 			'class-manatee-logger.php',
 			'class-manatee-order-meta.php',
+			'class-manatee-qr-code.php',
 			'class-manatee-api-client.php',
 			'class-manatee-gateway.php',
 			'class-manatee-webhook-controller.php',
@@ -110,6 +112,18 @@ class Manatee_Plugin {
 		wp_enqueue_style(
 			'manatee-bitcoin-payments-admin',
 			MANATEE_BTC_PAYMENTS_URL . 'assets/css/admin.css',
+			array(),
+			MANATEE_BTC_PAYMENTS_VERSION
+		);
+	}
+
+	/**
+	 * Load customer-facing payment instruction styling.
+	 */
+	public function enqueue_frontend_assets(): void {
+		wp_enqueue_style(
+			'manatee-bitcoin-payments-frontend',
+			MANATEE_BTC_PAYMENTS_URL . 'assets/css/frontend.css',
 			array(),
 			MANATEE_BTC_PAYMENTS_VERSION
 		);

@@ -1,0 +1,124 @@
+.manatee-bitcoin-instructions {
+	margin: 2rem 0;
+}
+
+.manatee-payment-card {
+	align-items: stretch;
+	background: #ffffff;
+	border: 1px solid #d9e1ec;
+	border-radius: 8px;
+	box-shadow: 0 12px 32px rgba(17, 24, 39, 0.08);
+	display: grid;
+	gap: 1.5rem;
+	grid-template-columns: minmax(0, 1fr) minmax(220px, 280px);
+	padding: clamp(1rem, 3vw, 1.5rem);
+}
+
+.manatee-payment-summary h2 {
+	font-size: clamp(1.35rem, 2vw, 1.75rem);
+	margin: 0 0 0.75rem;
+}
+
+.manatee-payment-summary p {
+	margin: 0 0 1rem;
+}
+
+.manatee-payment-eyebrow {
+	color: #b45309;
+	font-size: 0.78rem;
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+
+.manatee-payment-details {
+	display: grid;
+	gap: 0.85rem;
+	margin: 1.2rem 0;
+}
+
+.manatee-payment-details div {
+	border-top: 1px solid #e5e7eb;
+	display: grid;
+	gap: 0.25rem;
+	padding-top: 0.85rem;
+}
+
+.manatee-payment-details dt {
+	color: #4b5563;
+	font-size: 0.85rem;
+	font-weight: 700;
+	margin: 0;
+}
+
+.manatee-payment-details dd {
+	margin: 0;
+}
+
+.manatee-payment-details code {
+	background: #f3f4f6;
+	border-radius: 6px;
+	color: #111827;
+	display: inline-block;
+	max-width: 100%;
+	overflow-wrap: anywhere;
+	padding: 0.35rem 0.5rem;
+	word-break: break-word;
+}
+
+.manatee-payment-actions {
+	margin-bottom: 0;
+}
+
+.manatee-payment-side {
+	align-items: center;
+	display: grid;
+	gap: 1rem;
+	justify-items: center;
+}
+
+.manatee-payment-qr {
+	background: #ffffff;
+	border: 1px solid #e5e7eb;
+	border-radius: 8px;
+	height: auto;
+	max-width: 220px;
+	padding: 0.75rem;
+	width: 100%;
+}
+
+.manatee-payment-status {
+	background: #f9fafb;
+	border: 1px solid #e5e7eb;
+	border-radius: 8px;
+	display: grid;
+	gap: 0.15rem;
+	padding: 0.85rem 1rem;
+	text-align: center;
+	width: 100%;
+}
+
+.manatee-payment-status span,
+.manatee-payment-status small {
+	color: #6b7280;
+	font-size: 0.82rem;
+}
+
+.manatee-payment-status strong {
+	color: #111827;
+	font-size: 0.98rem;
+}
+
+@media (max-width: 700px) {
+	.manatee-payment-card {
+		grid-template-columns: 1fr;
+	}
+
+	.manatee-payment-side {
+		justify-items: start;
+	}
+
+	.manatee-payment-status {
+		text-align: left;
+	}
+}

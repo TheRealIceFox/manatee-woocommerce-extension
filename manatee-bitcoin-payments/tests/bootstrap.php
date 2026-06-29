@@ -334,4 +334,5 @@ if (!function_exists('wc_maybe_increase_stock_levels')) {
 require_once __DIR__ . '/../includes/class-manatee-logger.php';
 require_once __DIR__ . '/../includes/class-manatee-api-client.php';
 require_once __DIR__ . '/../includes/class-manatee-order-meta.php';
+require_once __DIR__ . '/../includes/class-manatee-qr-code.php';
 require_once __DIR__ . '/../includes/class-manatee-webhook-controller.php';

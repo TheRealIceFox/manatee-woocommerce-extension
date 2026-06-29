@@ -241,31 +241,132 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 		$this->render_payment_instructions( $order_id );
 	}
 
+	/**
+	 * Render the customer-facing Bitcoin instructions for one WooCommerce order.
+	 */
 	private function render_payment_instructions( $order_id ): void {
 		$order = wc_get_order( $order_id );
 		if ( ! $order ) {
 			return;
 		}
 
-		$address     = (string) $order->get_meta( Manatee_Order_Meta::BITCOIN_ADDRESS, true );
-		$amount_sats = (string) $order->get_meta( Manatee_Order_Meta::AMOUNT_SATS, true );
-		$expires_at  = (string) $order->get_meta( Manatee_Order_Meta::EXPIRES_AT, true );
+		$address        = (string) $order->get_meta( Manatee_Order_Meta::BITCOIN_ADDRESS, true );
+		$amount_sats    = (string) $order->get_meta( Manatee_Order_Meta::AMOUNT_SATS, true );
+		$expires_at     = (string) $order->get_meta( Manatee_Order_Meta::EXPIRES_AT, true );
+		$payment_id     = (string) $order->get_meta( Manatee_Order_Meta::PAYMENT_INTENT_ID, true );
+		$payment_status = (string) $order->get_meta( Manatee_Order_Meta::PAYMENT_STATUS, true );
+		$confirmations  = (string) $order->get_meta( Manatee_Order_Meta::CONFIRMATIONS, true );
 
 		if ( '' === $address || '' === $amount_sats ) {
 			return;
 		}
 
+		$bitcoin_uri  = $this->build_bitcoin_uri( $address, absint( $amount_sats ) );
+		$qr_data_uri  = Manatee_QR_Code::svg_data_uri( $bitcoin_uri );
+
 		echo '<section class="manatee-bitcoin-instructions">';
-		echo '<h2>' . esc_html__( 'Pay with Bitcoin', 'manatee-bitcoin-payments' ) . '</h2>';
-		echo '<p>' . esc_html__( 'Send the exact Bitcoin amount to the address below. Your order will update automatically after Manatee detects and confirms the payment.', 'manatee-bitcoin-payments' ) . '</p>';
-		echo '<p><strong>' . esc_html__( 'Amount', 'manatee-bitcoin-payments' ) . ':</strong> ' . esc_html( $amount_sats ) . ' sats</p>';
-		echo '<p><strong>' . esc_html__( 'Bitcoin address', 'manatee-bitcoin-payments' ) . ':</strong><br><code>' . esc_html( $address ) . '</code></p>';
+		echo '<div class="manatee-payment-card">';
+		echo '<div class="manatee-payment-summary">';
+		echo '<p class="manatee-payment-eyebrow">' . esc_html__( 'Bitcoin payment', 'manatee-bitcoin-payments' ) . '</p>';
+		echo '<h2>' . esc_html__( 'Send Bitcoin to complete your order', 'manatee-bitcoin-payments' ) . '</h2>';
+		echo '<p>' . esc_html__( 'Send the exact amount below. This page updates after Manatee sends verified payment events to the shop.', 'manatee-bitcoin-payments' ) . '</p>';
+
+		echo '<dl class="manatee-payment-details">';
+		$this->render_detail_row( __( 'Amount', 'manatee-bitcoin-payments' ), number_format_i18n( absint( $amount_sats ) ) . ' sats' );
+		$this->render_detail_row( __( 'Bitcoin address', 'manatee-bitcoin-payments' ), $address, true );
 
 		if ( '' !== $expires_at ) {
-			echo '<p><strong>' . esc_html__( 'Expires at', 'manatee-bitcoin-payments' ) . ':</strong> ' . esc_html( $expires_at ) . '</p>';
+			$this->render_detail_row( __( 'Expires at', 'manatee-bitcoin-payments' ), $expires_at );
 		}
+		if ( '' !== $payment_id ) {
+			$this->render_detail_row( __( 'Payment ID', 'manatee-bitcoin-payments' ), $payment_id, true );
+		}
+		echo '</dl>';
+
+		echo '<p class="manatee-payment-actions">';
+		printf(
+			'<a class="button manatee-open-wallet" href="%1$s">%2$s</a>',
+			esc_url( $bitcoin_uri ),
+			esc_html__( 'Open wallet', 'manatee-bitcoin-payments' )
+		);
+		echo '</p>';
+		echo '</div>';
+
+		echo '<div class="manatee-payment-side">';
+		if ( '' !== $qr_data_uri ) {
+			printf(
+				'<img class="manatee-payment-qr" src="%1$s" alt="%2$s" width="220" height="220" loading="lazy" />',
+				esc_attr( $qr_data_uri ),
+				esc_attr__( 'Bitcoin payment QR code', 'manatee-bitcoin-payments' )
+			);
+		}
+		echo '<div class="manatee-payment-status">';
+		echo '<span>' . esc_html__( 'Status', 'manatee-bitcoin-payments' ) . '</span>';
+		echo '<strong>' . esc_html( $this->status_label( $payment_status ) ) . '</strong>';
+		if ( '' !== $confirmations ) {
+			printf(
+				'<small>%s</small>',
+				esc_html(
+					sprintf(
+						/* translators: %d: Bitcoin confirmation count. */
+						_n( '%d confirmation', '%d confirmations', absint( $confirmations ), 'manatee-bitcoin-payments' ),
+						absint( $confirmations )
+					)
+				)
+			);
+		}
+		echo '</div>';
+		echo '</div>';
+		echo '</div>';
 
 		echo '</section>';
+	}
+
+	/**
+	 * Render one label/value pair in the customer payment summary.
+	 */
+	private function render_detail_row( string $label, string $value, bool $code = false ): void {
+		echo '<div>';
+		echo '<dt>' . esc_html( $label ) . '</dt>';
+		echo '<dd>';
+		if ( $code ) {
+			echo '<code>' . esc_html( $value ) . '</code>';
+		} else {
+			echo esc_html( $value );
+		}
+		echo '</dd>';
+		echo '</div>';
+	}
+
+	/**
+	 * Build a BIP21 wallet URI from the returned address and satoshi amount.
+	 */
+	private function build_bitcoin_uri( string $address, int $amount_sats ): string {
+		$amount_btc = number_format( $amount_sats / 100000000, 8, '.', '' );
+		return 'bitcoin:' . rawurlencode( $address ) . '?amount=' . rawurlencode( $amount_btc );
+	}
+
+	/**
+	 * Convert stored Manatee payment status values into customer-facing labels.
+	 */
+	private function status_label( string $status ): string {
+		switch ( $status ) {
+			case 'detected':
+				return __( 'Payment seen, waiting for confirmations', 'manatee-bitcoin-payments' );
+			case 'confirmed':
+				return __( 'Payment confirmed', 'manatee-bitcoin-payments' );
+			case 'expired':
+				return __( 'Payment expired', 'manatee-bitcoin-payments' );
+			case 'cancelled':
+				return __( 'Payment cancelled', 'manatee-bitcoin-payments' );
+			case 'failed':
+				return __( 'Payment failed', 'manatee-bitcoin-payments' );
+			case 'pending':
+			case '':
+				return __( 'Waiting for payment', 'manatee-bitcoin-payments' );
+			default:
+				return ucfirst( str_replace( '_', ' ', sanitize_text_field( $status ) ) );
+		}
 	}
 
 	/**

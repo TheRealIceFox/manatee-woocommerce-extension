@@ -12,7 +12,7 @@ Accept Bitcoin payments in WooCommerce using the Manatee Bitcoin Payment API.
 
 == Description ==
 
-Manatee Bitcoin Payments for WooCommerce adds a Bitcoin payment method to the classic WooCommerce checkout. It creates Bitcoin payments through the external Manatee Bitcoin Payment API and shows the returned address and satoshi amount to customers on the order received page.
+Manatee Bitcoin Payments for WooCommerce adds a Bitcoin payment method to the classic WooCommerce checkout. It creates Bitcoin payments through the external Manatee Bitcoin Payment API and shows the returned address, satoshi amount, Bitcoin URI, local QR code, payment status, and expiry on the order received page.
 
 The plugin does not run Bitcoin node logic. It stores only WooCommerce order metadata needed to connect orders with Manatee payments and updates order status through signed timestamped webhooks.
 
