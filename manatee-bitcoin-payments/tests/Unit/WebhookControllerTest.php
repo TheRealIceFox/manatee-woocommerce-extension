@@ -99,6 +99,44 @@ final class WebhookControllerTest extends TestCase
 		self::assertSame(['on-hold'], $order->get_status_updates());
 	}
 
+	public function testLegacyBodyOnlySignatureIsStillAccepted(): void
+	{
+		$order = $this->orderWithPaymentId('pay_123');
+		$GLOBALS['manatee_test_orders'][$order->get_id()] = $order;
+
+		$response = (new Manatee_Webhook_Controller())->handle($this->legacySignedRequest(
+			[
+				'type' => 'payment.detected',
+				'data' => ['payment_id' => 'pay_123', 'order_id' => $order->get_id(), 'txid' => 'abc'],
+			],
+			'webhook-secret',
+			'evt_legacy'
+		));
+
+		self::assertSame(200, $response->get_status());
+		self::assertSame('detected', $order->get_meta(Manatee_Order_Meta::PAYMENT_STATUS, true));
+	}
+
+	public function testTimestampedSignatureRejectsStaleTimestamp(): void
+	{
+		$order = $this->orderWithPaymentId('pay_123');
+		$GLOBALS['manatee_test_orders'][$order->get_id()] = $order;
+
+		$response = (new Manatee_Webhook_Controller())->handle($this->signedRequest(
+			[
+				'type' => 'payment.detected',
+				'data' => ['payment_id' => 'pay_123', 'order_id' => $order->get_id(), 'txid' => 'abc'],
+			],
+			'webhook-secret',
+			'evt_stale',
+			(string) (time() - 10 * MINUTE_IN_SECONDS)
+		));
+
+		self::assertSame(401, $response->get_status());
+		self::assertSame('', $order->get_meta(Manatee_Order_Meta::PAYMENT_STATUS, true));
+		self::assertSame([], $order->get_notes());
+	}
+
 	public function testPaidOrderIgnoresLateExpiredEventWithoutMetaNoteOrStatusMutation(): void
 	{
 		$order = $this->orderWithPaymentId('pay_123', 1, 'processing', true);
@@ -157,7 +195,21 @@ final class WebhookControllerTest extends TestCase
 		return $order;
 	}
 
-	private function signedRequest(array $payload, string $secret, string $eventId = 'evt_1'): WP_REST_Request
+	private function signedRequest(array $payload, string $secret, string $eventId = 'evt_1', ?string $timestamp = null): WP_REST_Request
+	{
+		$body = json_encode($payload, JSON_THROW_ON_ERROR);
+		$timestamp ??= (string) time();
+		$signature = hash_hmac('sha256', $timestamp . '.' . $body, $secret);
+
+		return new WP_REST_Request($body, [
+			'x-manatee-event-id' => $eventId,
+			'x-manatee-event-type' => (string) ($payload['type'] ?? ''),
+			'x-manatee-timestamp' => $timestamp,
+			'x-manatee-signature' => 'sha256=' . $signature,
+		]);
+	}
+
+	private function legacySignedRequest(array $payload, string $secret, string $eventId = 'evt_legacy'): WP_REST_Request
 	{
 		$body = json_encode($payload, JSON_THROW_ON_ERROR);
 		$signature = hash_hmac('sha256', $body, $secret);

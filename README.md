@@ -58,11 +58,14 @@ POST /wp-json/manatee/v1/webhook
 
 Required headers:
 
-* `X-Event-ID`: unique event delivery ID
-* `X-Event-Type`: event type such as `payment.detected`
-* `X-Signature`: `sha256=<hex hmac>`
+* `X-Manatee-Event-Id`: unique event delivery ID
+* `X-Manatee-Event-Type`: event type such as `payment.detected`
+* `X-Manatee-Timestamp`: Unix timestamp in seconds
+* `X-Manatee-Signature`: `sha256=<hex hmac>`
 
-The HMAC SHA256 signature is calculated over the exact raw request body with the configured webhook secret.
+The HMAC SHA256 signature is calculated over `X-Manatee-Timestamp + "." + raw request body` with the configured webhook secret. The plugin rejects timestamps outside a five-minute clock-skew window.
+
+The legacy `X-Event-ID`, `X-Event-Type`, and body-only `X-Signature` headers are still accepted temporarily for backwards compatibility.
 
 The plugin rejects missing secrets, invalid signatures, invalid JSON, and missing required fields before order mutation. Unknown but correctly signed events return `200 ignored` without changing an order. Duplicate event IDs return `200` without duplicate notes or state changes.
 

@@ -38,10 +38,9 @@ class Manatee_Webhook_Controller {
 	}
 
 	public function handle( WP_REST_Request $request ): WP_REST_Response {
-		$raw_body  = (string) $request->get_body();
-		$signature = trim( (string) $request->get_header( 'x-signature' ) );
+		$raw_body = (string) $request->get_body();
 
-		if ( ! $this->is_signature_valid( $signature, $raw_body ) ) {
+		if ( ! $this->is_signature_valid( $request, $raw_body ) ) {
 			return new WP_REST_Response( array( 'message' => __( 'Invalid webhook signature.', 'manatee-bitcoin-payments' ) ), 401 );
 		}
 
@@ -50,8 +49,18 @@ class Manatee_Webhook_Controller {
 			return new WP_REST_Response( array( 'message' => __( 'Invalid JSON.', 'manatee-bitcoin-payments' ) ), 400 );
 		}
 
-		$event_id = sanitize_text_field( (string) $request->get_header( 'x-event-id' ) );
-		$type     = sanitize_text_field( (string) $request->get_header( 'x-event-type' ) );
+		$event_id = sanitize_text_field(
+			$this->first_non_empty(
+				(string) $request->get_header( 'x-manatee-event-id' ),
+				(string) $request->get_header( 'x-event-id' )
+			)
+		);
+		$type     = sanitize_text_field(
+			$this->first_non_empty(
+				(string) $request->get_header( 'x-manatee-event-type' ),
+				(string) $request->get_header( 'x-event-type' )
+			)
+		);
 		$type     = '' !== $type || empty( $event['type'] ) ? $type : sanitize_text_field( (string) $event['type'] );
 		$data     = isset( $event['data'] ) && is_array( $event['data'] ) ? $event['data'] : array();
 
@@ -111,7 +120,7 @@ class Manatee_Webhook_Controller {
 		return new WP_REST_Response( array( 'message' => $processed ? __( 'Webhook processed.', 'manatee-bitcoin-payments' ) : 'ignored' ), 200 );
 	}
 
-	private function is_signature_valid( string $signature, string $raw_body ): bool {
+	private function is_signature_valid( WP_REST_Request $request, string $raw_body ): bool {
 		$secret = isset( $this->settings['webhook_secret'] ) ? (string) $this->settings['webhook_secret'] : '';
 
 		if ( '' === $secret ) {
@@ -119,6 +128,31 @@ class Manatee_Webhook_Controller {
 			return false;
 		}
 
+		$timestamp = trim( (string) $request->get_header( 'x-manatee-timestamp' ) );
+		$signature = trim( (string) $request->get_header( 'x-manatee-signature' ) );
+
+		if ( '' !== $timestamp && '' !== $signature && $this->is_timestamped_signature_valid( $secret, $signature, $timestamp, $raw_body ) ) {
+			return true;
+		}
+
+		$legacy_signature = trim( (string) $request->get_header( 'x-signature' ) );
+		return $this->is_body_signature_valid( $secret, $legacy_signature, $raw_body );
+	}
+
+	private function is_timestamped_signature_valid( string $secret, string $signature, string $timestamp, string $raw_body ): bool {
+		if ( ! ctype_digit( $timestamp ) ) {
+			return false;
+		}
+
+		$signed_at = (int) $timestamp;
+		if ( abs( time() - $signed_at ) > 5 * MINUTE_IN_SECONDS ) {
+			return false;
+		}
+
+		return $this->is_body_signature_valid( $secret, $signature, $timestamp . '.' . $raw_body );
+	}
+
+	private function is_body_signature_valid( string $secret, string $signature, string $signed_payload ): bool {
 		if ( '' === $signature ) {
 			return false;
 		}
@@ -132,8 +166,18 @@ class Manatee_Webhook_Controller {
 			return false;
 		}
 
-		$expected = hash_hmac( 'sha256', $raw_body, $secret );
+		$expected = hash_hmac( 'sha256', $signed_payload, $secret );
 		return hash_equals( $expected, $provided );
+	}
+
+	private function first_non_empty( string ...$values ): string {
+		foreach ( $values as $value ) {
+			if ( '' !== $value ) {
+				return $value;
+			}
+		}
+
+		return '';
 	}
 
 	private function find_order( array $data ): ?WC_Order {
