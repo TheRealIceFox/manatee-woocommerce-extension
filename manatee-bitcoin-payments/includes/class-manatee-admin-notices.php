@@ -36,6 +36,8 @@ class Manatee_Admin_Notices {
 			return;
 		}
 
+		self::render_connection_test_notice();
+
 		$settings = get_option( 'woocommerce_manatee_bitcoin_settings', array() );
 		if ( ! is_array( $settings ) ) {
 			$settings = array();
@@ -62,9 +64,43 @@ class Manatee_Admin_Notices {
 		return 'wc-settings' === $page && 'checkout' === $tab && 'manatee_bitcoin' === $section;
 	}
 
+	private static function render_connection_test_notice(): void {
+		$result = isset( $_GET['manatee_connection_test'] ) ? sanitize_key( wp_unslash( $_GET['manatee_connection_test'] ) ) : '';
+		if ( '' === $result ) {
+			return;
+		}
+
+		if ( 'success' === $result ) {
+			self::render_success( __( 'Manatee API connection test succeeded.', 'manatee-bitcoin-payments' ) );
+			return;
+		}
+
+		$reason = isset( $_GET['manatee_connection_reason'] ) ? sanitize_key( wp_unslash( $_GET['manatee_connection_reason'] ) ) : '';
+		if ( 'missing_credentials' === $reason ) {
+			self::render_error( __( 'Manatee API connection test failed because API Base URL or API Key is missing. Save both settings first.', 'manatee-bitcoin-payments' ) );
+			return;
+		}
+
+		self::render_error( __( 'Manatee API connection test failed. Check the API Base URL, API Key, and WooCommerce logs.', 'manatee-bitcoin-payments' ) );
+	}
+
 	private static function render_warning( string $message ): void {
 		printf(
 			'<div class="notice notice-warning"><p>%s</p></div>',
+			esc_html( $message )
+		);
+	}
+
+	private static function render_success( string $message ): void {
+		printf(
+			'<div class="notice notice-success"><p>%s</p></div>',
+			esc_html( $message )
+		);
+	}
+
+	private static function render_error( string $message ): void {
+		printf(
+			'<div class="notice notice-error"><p>%s</p></div>',
 			esc_html( $message )
 		);
 	}

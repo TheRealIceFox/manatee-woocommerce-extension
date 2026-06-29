@@ -1,13 +1,14 @@
 <?php
 /**
  * Plugin Name: Manatee Bitcoin Payments for WooCommerce
- * Plugin URI: https://example.com/manatee-bitcoin-payments
+ * Plugin URI: https://manatee-api.io/woocommerce-bitcoin-payment-gateway
  * Description: Accept Bitcoin payments in WooCommerce using the Manatee Bitcoin Payment API.
  * Version: 0.1.0
  * Requires at least: 6.5
  * Requires PHP: 8.1
  * WC requires at least: 8.0
  * Author: Manatee
+ * Author URI: https://manatee-api.io
  * Text Domain: manatee-bitcoin-payments
  * Domain Path: /languages
  *

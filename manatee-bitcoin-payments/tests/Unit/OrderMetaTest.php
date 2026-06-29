@@ -23,5 +23,16 @@ final class OrderMetaTest extends TestCase
 		self::assertSame('pending', $order->get_meta(Manatee_Order_Meta::PAYMENT_STATUS, true));
 		self::assertSame('2026-06-17T12:00:00Z', $order->get_meta(Manatee_Order_Meta::EXPIRES_AT, true));
 	}
-}
 
+	public function testCheckoutContextIsPersistedToWooOrderMeta(): void
+	{
+		$order = new WC_Order();
+
+		Manatee_Order_Meta::set_checkout_context($order, '49.99', 'eur', '2026-06-29T12:00:00+00:00', 'test');
+
+		self::assertSame('49.99', $order->get_meta(Manatee_Order_Meta::FIAT_AMOUNT, true));
+		self::assertSame('EUR', $order->get_meta(Manatee_Order_Meta::CURRENCY, true));
+		self::assertSame('2026-06-29T12:00:00+00:00', $order->get_meta(Manatee_Order_Meta::RATE_TIMESTAMP, true));
+		self::assertSame('test', $order->get_meta(Manatee_Order_Meta::ENVIRONMENT_MODE, true));
+	}
+}

@@ -57,6 +57,16 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 				'default'     => __( 'Pay securely with Bitcoin.', 'manatee-bitcoin-payments' ),
 				'desc_tip'    => true,
 			),
+			'environment_mode'       => array(
+				'title'       => __( 'Environment Mode', 'manatee-bitcoin-payments' ),
+				'type'        => 'select',
+				'description' => __( 'Use a testnet Manatee API key for test mode and a mainnet Manatee API key for live mode. The selected value is stored on each order for auditability.', 'manatee-bitcoin-payments' ),
+				'default'     => 'test',
+				'options'     => array(
+					'test' => __( 'Test', 'manatee-bitcoin-payments' ),
+					'live' => __( 'Live', 'manatee-bitcoin-payments' ),
+				),
+			),
 			'api_base_url'           => array(
 				'title'       => __( 'API Base URL', 'manatee-bitcoin-payments' ),
 				'type'        => 'text',
@@ -70,6 +80,11 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 				'description' => __( 'Bearer token used to authenticate with the Manatee API.', 'manatee-bitcoin-payments' ),
 				'default'     => '',
 				'desc_tip'    => true,
+			),
+			'connection_test'        => array(
+				'title'       => __( 'Connection Test', 'manatee-bitcoin-payments' ),
+				'type'        => 'manatee_connection_test',
+				'description' => __( 'Save your API Base URL and API Key, then run a read-only request to /v1/usage.', 'manatee-bitcoin-payments' ),
 			),
 			'webhook_secret'         => array(
 				'title'       => __( 'Webhook Secret', 'manatee-bitcoin-payments' ),
@@ -139,12 +154,6 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 					'step' => 1,
 				),
 			),
-			'test_mode'              => array(
-				'title'   => __( 'Test Mode', 'manatee-bitcoin-payments' ),
-				'type'    => 'checkbox',
-				'label'   => __( 'Enable test mode', 'manatee-bitcoin-payments' ),
-				'default' => 'yes',
-			),
 			'debug_logging'          => array(
 				'title'   => __( 'Debug Logging', 'manatee-bitcoin-payments' ),
 				'type'    => 'checkbox',
@@ -152,6 +161,35 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 				'default' => 'no',
 			),
 		);
+	}
+
+	/**
+	 * Render the Manatee connection test button on the gateway settings screen.
+	 */
+	public function generate_manatee_connection_test_html( string $key, array $data ): string {
+		$field_key   = $this->get_field_key( $key );
+		$title       = isset( $data['title'] ) ? (string) $data['title'] : '';
+		$description = isset( $data['description'] ) ? (string) $data['description'] : '';
+		$test_url    = wp_nonce_url(
+			admin_url( 'admin-post.php?action=manatee_test_connection' ),
+			'manatee_test_connection'
+		);
+
+		ob_start();
+		?>
+		<tr valign="top">
+			<th scope="row" class="titledesc">
+				<label for="<?php echo esc_attr( $field_key ); ?>"><?php echo esc_html( $title ); ?></label>
+			</th>
+			<td class="forminp">
+				<a id="<?php echo esc_attr( $field_key ); ?>" class="button" href="<?php echo esc_url( $test_url ); ?>">
+					<?php esc_html_e( 'Test API connection', 'manatee-bitcoin-payments' ); ?>
+				</a>
+				<p class="description"><?php echo esc_html( $description ); ?></p>
+			</td>
+		</tr>
+		<?php
+		return (string) ob_get_clean();
 	}
 
 	/**
@@ -189,6 +227,13 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 			$intent          = $client->create_payment_intent( $payload, $idempotency_key );
 
 			Manatee_Order_Meta::set_payment_intent( $order, $intent );
+			Manatee_Order_Meta::set_checkout_context(
+				$order,
+				(string) $order->get_total(),
+				(string) $order->get_currency(),
+				gmdate( 'c' ),
+				$this->get_environment_mode()
+			);
 			$order->update_status(
 				'on-hold',
 				sprintf(
@@ -381,6 +426,10 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 			__( 'Manatee Payment Intent', 'manatee-bitcoin-payments' ) => $order->get_meta( Manatee_Order_Meta::PAYMENT_INTENT_ID, true ),
 			__( 'Bitcoin Address', 'manatee-bitcoin-payments' )        => $order->get_meta( Manatee_Order_Meta::BITCOIN_ADDRESS, true ),
 			__( 'Amount Sats', 'manatee-bitcoin-payments' )            => $order->get_meta( Manatee_Order_Meta::AMOUNT_SATS, true ),
+			__( 'Fiat Amount', 'manatee-bitcoin-payments' )            => $order->get_meta( Manatee_Order_Meta::FIAT_AMOUNT, true ),
+			__( 'Currency', 'manatee-bitcoin-payments' )               => $order->get_meta( Manatee_Order_Meta::CURRENCY, true ),
+			__( 'Rate Timestamp', 'manatee-bitcoin-payments' )         => $order->get_meta( Manatee_Order_Meta::RATE_TIMESTAMP, true ),
+			__( 'Environment', 'manatee-bitcoin-payments' )            => $order->get_meta( Manatee_Order_Meta::ENVIRONMENT_MODE, true ),
 			__( 'Payment Status', 'manatee-bitcoin-payments' )         => $order->get_meta( Manatee_Order_Meta::PAYMENT_STATUS, true ),
 			__( 'TXID', 'manatee-bitcoin-payments' )                   => $order->get_meta( Manatee_Order_Meta::TXID, true ),
 			__( 'Confirmations', 'manatee-bitcoin-payments' )          => $order->get_meta( Manatee_Order_Meta::CONFIRMATIONS, true ),
@@ -441,6 +490,7 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 		$settings['enabled']                = $this->sanitize_yes_no( $settings['enabled'] ?? 'no' );
 		$settings['title']                  = isset( $settings['title'] ) ? sanitize_text_field( (string) $settings['title'] ) : __( 'Bitcoin', 'manatee-bitcoin-payments' );
 		$settings['description']            = isset( $settings['description'] ) ? wp_kses_post( (string) $settings['description'] ) : __( 'Pay securely with Bitcoin.', 'manatee-bitcoin-payments' );
+		$settings['environment_mode']       = $this->sanitize_environment_mode( $settings['environment_mode'] ?? $settings['test_mode'] ?? 'test' );
 		$settings['api_base_url']           = isset( $settings['api_base_url'] ) ? untrailingslashit( esc_url_raw( (string) $settings['api_base_url'] ) ) : '';
 		$settings['api_key']                = isset( $settings['api_key'] ) ? sanitize_text_field( (string) $settings['api_key'] ) : '';
 		$settings['webhook_secret']         = isset( $settings['webhook_secret'] ) ? sanitize_text_field( (string) $settings['webhook_secret'] ) : '';
@@ -450,7 +500,6 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 		$settings['order_status_detected']  = $this->normalize_order_status_for_storage( $settings['order_status_detected'] ?? 'on-hold', 'on-hold' );
 		$settings['order_status_confirmed'] = $this->normalize_order_status_for_storage( $settings['order_status_confirmed'] ?? 'processing', 'processing' );
 		$settings['payment_expiry_minutes'] = isset( $settings['payment_expiry_minutes'] ) ? (string) min( 1440, max( 5, absint( $settings['payment_expiry_minutes'] ) ) ) : '30';
-		$settings['test_mode']              = $this->sanitize_yes_no( $settings['test_mode'] ?? 'yes' );
 		$settings['debug_logging']          = $this->sanitize_yes_no( $settings['debug_logging'] ?? 'no' );
 
 		return $settings;
@@ -458,6 +507,19 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 
 	private function sanitize_yes_no( $value ): string {
 		return 'yes' === $value ? 'yes' : 'no';
+	}
+
+	private function sanitize_environment_mode( $value ): string {
+		if ( 'yes' === $value ) {
+			return 'test';
+		}
+
+		if ( 'no' === $value ) {
+			return 'live';
+		}
+
+		$value = sanitize_key( (string) $value );
+		return in_array( $value, array( 'test', 'live' ), true ) ? $value : 'test';
 	}
 
 	private function sanitize_optional_http_url( string $url ): string {
@@ -507,5 +569,9 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 	private function get_payment_expiry_seconds(): int {
 		$minutes = min( 1440, max( 5, absint( $this->get_option( 'payment_expiry_minutes', 30 ) ) ) );
 		return $minutes * 60;
+	}
+
+	private function get_environment_mode(): string {
+		return $this->sanitize_environment_mode( $this->get_option( 'environment_mode', $this->get_option( 'test_mode', 'test' ) ) );
 	}
 }

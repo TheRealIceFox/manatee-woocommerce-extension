@@ -15,6 +15,10 @@ class Manatee_Order_Meta {
 	public const EXPIRES_AT        = '_manatee_expires_at';
 	public const TXID              = '_manatee_txid';
 	public const CONFIRMATIONS     = '_manatee_confirmations';
+	public const FIAT_AMOUNT       = '_manatee_fiat_amount';
+	public const CURRENCY          = '_manatee_currency';
+	public const RATE_TIMESTAMP    = '_manatee_rate_timestamp';
+	public const ENVIRONMENT_MODE  = '_manatee_environment_mode';
 	public const STOCK_REDUCED     = '_manatee_stock_reduced';
 	public const STOCK_RESTORED    = '_manatee_stock_restored';
 
@@ -56,6 +60,13 @@ class Manatee_Order_Meta {
 
 	public static function set_confirmations( WC_Order $order, int $confirmations ): void {
 		$order->update_meta_data( self::CONFIRMATIONS, max( 0, $confirmations ) );
+	}
+
+	public static function set_checkout_context( WC_Order $order, string $fiat_amount, string $currency, string $rate_timestamp, string $environment_mode ): void {
+		$order->update_meta_data( self::FIAT_AMOUNT, sanitize_text_field( $fiat_amount ) );
+		$order->update_meta_data( self::CURRENCY, sanitize_text_field( strtoupper( $currency ) ) );
+		$order->update_meta_data( self::RATE_TIMESTAMP, sanitize_text_field( $rate_timestamp ) );
+		$order->update_meta_data( self::ENVIRONMENT_MODE, sanitize_text_field( $environment_mode ) );
 	}
 
 	public static function set_stock_reduced( WC_Order $order, bool $reduced ): void {

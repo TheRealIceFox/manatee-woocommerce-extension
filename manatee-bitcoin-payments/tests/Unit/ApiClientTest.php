@@ -52,6 +52,22 @@ final class ApiClientTest extends TestCase
 		self::assertSame('https://api.example.test/v1/btc/payments/pay_123', $GLOBALS['manatee_test_http_requests'][0]['url']);
 	}
 
+	public function testConnectionUsesUsageEndpoint(): void
+	{
+		$GLOBALS['manatee_test_http_response'] = [
+			'status' => 200,
+			'body' => '{"usage":{"payments_created":0}}',
+		];
+
+		$client = new Manatee_API_Client('https://api.example.test', 'api-secret', new Manatee_Logger(true));
+
+		$client->test_connection();
+
+		self::assertSame('GET', $GLOBALS['manatee_test_http_requests'][0]['method']);
+		self::assertSame('https://api.example.test/v1/usage', $GLOBALS['manatee_test_http_requests'][0]['url']);
+		self::assertSame('Bearer api-secret', $GLOBALS['manatee_test_http_requests'][0]['args']['headers']['Authorization']);
+	}
+
 	public function testCreatePaymentRejectsIncompleteApiResponse(): void
 	{
 		$GLOBALS['manatee_test_http_response'] = [
@@ -87,4 +103,3 @@ final class ApiClientTest extends TestCase
 		self::assertLessThanOrEqual(500, strlen($context['body_preview']));
 	}
 }
-

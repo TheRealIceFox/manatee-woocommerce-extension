@@ -32,7 +32,7 @@ Checkout flow:
 
 1. The customer selects Bitcoin at checkout.
 2. The plugin creates a Manatee Bitcoin payment via `POST /v1/btc/payments`.
-3. The returned payment ID, address, amount, status, and expiry are stored on the WooCommerce order through WooCommerce CRUD metadata.
+3. The returned payment ID, address, amount, status, expiry, checkout fiat amount, currency, rate timestamp, and environment mode are stored on the WooCommerce order through WooCommerce CRUD metadata.
 4. The order is moved to `on-hold`, stock is reduced once, and the cart is emptied.
 5. The customer is redirected to the WooCommerce order received page and shown local Bitcoin payment instructions with a Bitcoin URI, QR code, status, amount, address, and expiry.
 6. Webhooks update the order asynchronously.
@@ -43,6 +43,7 @@ Because the Manatee API expects satoshis, configure `Sats per Currency Unit` in 
 
 * `Manatee_Plugin` bootstraps includes, gateway registration, REST routes, translations, and Blocks preparation.
 * `Manatee_Bitcoin_Gateway` owns WooCommerce settings and classic checkout processing.
+* `Manatee_Admin_Actions` handles admin-only actions such as the read-only API connection test.
 * `Manatee_API_Client` wraps `wp_remote_post()` and `wp_remote_get()` for Manatee endpoints.
 * `Manatee_Webhook_Controller` verifies signatures, deduplicates events, matches payments to orders, and updates order state.
 * `Manatee_Order_Meta` centralizes order meta keys and uses WooCommerce CRUD.
@@ -90,8 +91,11 @@ After WordPress is available, activate WooCommerce and this plugin in the admin 
 * API Key
 * Webhook Secret
 * Webhook URL Override, if the automatically generated WordPress URL is not reachable by the API
+* Environment Mode, using a testnet API key for test mode and a mainnet API key for live mode
 * Sats per Currency Unit
 * Order status mapping
+
+After saving the API Base URL and API Key, use the gateway settings' `Test API connection` button. It sends a read-only `GET /v1/usage` request to verify that WooCommerce can reach Manatee and that the API key is accepted.
 
 When the Manatee API runs on the host or through the API test Docker stack with port `8080` published, use this API base URL inside WooCommerce:
 
@@ -126,7 +130,7 @@ composer lint
 node --check assets/js/blocks.js
 ```
 
-The PHPUnit suite covers the current `/v1/btc/payments` API contract, WooCommerce order meta persistence, recursive log redaction, and hardened webhook behavior for invalid secrets, unknown events, duplicate events, payment ID mismatches, paid-order terminal events, and late confirmations after cancelled orders.
+The PHPUnit suite covers the current `/v1/btc/payments` API contract, the read-only `/v1/usage` connection test, WooCommerce order meta persistence, recursive log redaction, and hardened webhook behavior for invalid secrets, unknown events, duplicate events, payment ID mismatches, paid-order terminal events, and late confirmations after cancelled orders.
 
 ## CI
 
@@ -165,7 +169,6 @@ Open production tasks for Blocks support:
 
 ## TODO
 
-* Replace placeholder Plugin URI and author metadata.
 * Generate a complete POT file with WP-CLI or WordPress i18n tools.
 * Add WooCommerce integration tests against a real WordPress/WooCommerce test environment.
 * Expand Checkout Blocks support beyond the initial direct script.

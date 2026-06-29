@@ -32,7 +32,9 @@ The plugin does not run Bitcoin node logic. It stores only WooCommerce order met
 
 == Configuration ==
 
-Enter the Manatee API Base URL, API Key, Webhook Secret, and Sats per Currency Unit in the gateway settings. Leave Webhook URL Override empty to use the default WordPress REST endpoint, or set an absolute HTTP/HTTPS URL that points to `/wp-json/manatee/v1/webhook` when the automatically generated URL is not reachable by Manatee.
+Enter the Environment Mode, Manatee API Base URL, API Key, Webhook Secret, and Sats per Currency Unit in the gateway settings. Use a testnet Manatee API key for test mode and a mainnet Manatee API key for live mode. Leave Webhook URL Override empty to use the default WordPress REST endpoint, or set an absolute HTTP/HTTPS URL that points to `/wp-json/manatee/v1/webhook` when the automatically generated URL is not reachable by Manatee.
+
+After saving the API Base URL and API Key, use "Test API connection" on the gateway settings screen. The test sends a read-only `GET /v1/usage` request and reports whether WooCommerce can reach Manatee with the configured key.
 
 == FAQ ==
 
@@ -50,7 +52,7 @@ The plugin includes an initial Blocks payment method registration. The classic c
 
 == Privacy / Data Sent to Manatee API ==
 
-When a customer selects Bitcoin, the plugin sends the calculated satoshi amount, webhook URL, required confirmation count, expiry window, underpayment tolerance, and a WooCommerce order reference to the configured Manatee API.
+When a customer selects Bitcoin, the plugin sends the calculated satoshi amount, webhook URL, required confirmation count, expiry window, underpayment tolerance, and a WooCommerce order reference to the configured Manatee API. The WooCommerce order stores the Manatee payment ID, Bitcoin address, satoshi amount, fiat amount, currency, rate timestamp, environment mode, payment status, transaction ID, confirmation count, and expiry timestamp.
 
 Webhook events are verified with the `X-Manatee-Signature`, `X-Manatee-Timestamp`, and `X-Manatee-Event-Id` headers before order mutation. They may store payment ID, payment status, Bitcoin address, satoshi amount, transaction ID, confirmation count, and expiry timestamp on the WooCommerce order.
 
@@ -59,3 +61,4 @@ Webhook events are verified with the `X-Manatee-Signature`, `X-Manatee-Timestamp
 = 0.1.0 =
 
 * Initial MVP with classic WooCommerce checkout support, on-page Bitcoin payment instructions, signed webhooks, HPOS compatibility, and basic Blocks preparation.
+* Added local QR codes, a wallet URI button, a read-only API connection test, and clearer gateway setup feedback.

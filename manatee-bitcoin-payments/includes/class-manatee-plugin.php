@@ -41,6 +41,7 @@ class Manatee_Plugin {
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_assets' ) );
 
 		Manatee_Admin_Notices::init();
+		Manatee_Admin_Actions::init();
 	}
 
 	/**
@@ -54,6 +55,7 @@ class Manatee_Plugin {
 			'class-manatee-api-client.php',
 			'class-manatee-gateway.php',
 			'class-manatee-webhook-controller.php',
+			'class-manatee-admin-actions.php',
 			'class-manatee-admin-notices.php',
 		);
 

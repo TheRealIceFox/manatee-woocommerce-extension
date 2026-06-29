@@ -67,6 +67,26 @@ class Manatee_API_Client {
 		return $this->handle_response( $response, 'get_payment', $endpoint_path );
 	}
 
+	/**
+	 * Verify that the configured API base URL and key can reach Manatee.
+	 *
+	 * @throws RuntimeException When the request fails.
+	 */
+	public function test_connection(): array {
+		$endpoint_path = '/v1/usage';
+		$response      = wp_remote_get(
+			$this->build_url( $endpoint_path ),
+			array(
+				'timeout' => 20,
+				'headers' => array(
+					'Authorization' => 'Bearer ' . $this->api_key,
+				),
+			)
+		);
+
+		return $this->handle_response( $response, 'test_connection', $endpoint_path );
+	}
+
 	private function build_url( string $path ): string {
 		if ( '' === $this->api_base_url ) {
 			throw new RuntimeException( 'Manatee API base URL is empty.' );
