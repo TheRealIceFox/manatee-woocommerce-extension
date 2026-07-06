@@ -12,14 +12,14 @@ final class OrderMetaTest extends TestCase
 		Manatee_Order_Meta::set_payment_intent($order, [
 			'id' => 'pay_123',
 			'address' => 'tb1qexample',
-			'amount_sats' => 10000,
+			'amount_sats' => 85000,
 			'status' => 'pending',
 			'expires_at' => '2026-06-17T12:00:00Z',
 		]);
 
 		self::assertSame('pay_123', $order->get_meta(Manatee_Order_Meta::PAYMENT_INTENT_ID, true));
 		self::assertSame('tb1qexample', $order->get_meta(Manatee_Order_Meta::BITCOIN_ADDRESS, true));
-		self::assertSame(10000, $order->get_meta(Manatee_Order_Meta::AMOUNT_SATS, true));
+		self::assertSame(85000, $order->get_meta(Manatee_Order_Meta::AMOUNT_SATS, true));
 		self::assertSame('pending', $order->get_meta(Manatee_Order_Meta::PAYMENT_STATUS, true));
 		self::assertSame('2026-06-17T12:00:00Z', $order->get_meta(Manatee_Order_Meta::EXPIRES_AT, true));
 	}
@@ -28,11 +28,13 @@ final class OrderMetaTest extends TestCase
 	{
 		$order = new WC_Order();
 
-		Manatee_Order_Meta::set_checkout_context($order, '49.99', 'eur', '2026-06-29T12:00:00+00:00', 'test');
+		Manatee_Order_Meta::set_checkout_context($order, '49.99', 'eur', '60000', '2026-06-29T12:00:00+00:00', 'static', 'test');
 
 		self::assertSame('49.99', $order->get_meta(Manatee_Order_Meta::FIAT_AMOUNT, true));
 		self::assertSame('EUR', $order->get_meta(Manatee_Order_Meta::CURRENCY, true));
+		self::assertSame('60000', $order->get_meta(Manatee_Order_Meta::EXCHANGE_RATE, true));
 		self::assertSame('2026-06-29T12:00:00+00:00', $order->get_meta(Manatee_Order_Meta::RATE_TIMESTAMP, true));
+		self::assertSame('static', $order->get_meta(Manatee_Order_Meta::PRICING_SOURCE, true));
 		self::assertSame('test', $order->get_meta(Manatee_Order_Meta::ENVIRONMENT_MODE, true));
 	}
 }

@@ -14,7 +14,12 @@ final class ApiClientTest extends TestCase
 			'body' => json_encode([
 				'id' => 'pay_123',
 				'address' => 'tb1qexample',
-				'amount_sats' => 10000,
+				'amount_sats' => 85000,
+				'fiat_amount' => '51.00',
+				'fiat_currency' => 'EUR',
+				'exchange_rate' => '60000',
+				'exchange_rate_timestamp' => '2026-06-17T12:00:00Z',
+				'pricing_source' => 'static',
 				'status' => 'pending',
 				'expires_at' => '2026-06-17T12:00:00Z',
 			], JSON_THROW_ON_ERROR),
@@ -26,7 +31,8 @@ final class ApiClientTest extends TestCase
 		$client = new Manatee_API_Client('https://api.example.test/', 'api-secret', new Manatee_Logger(true));
 
 		$result = $client->create_payment_intent([
-			'amount_sats' => 10000,
+			'fiat_amount' => '51.00',
+			'fiat_currency' => 'EUR',
 			'webhook_url' => 'https://shop.example.test/wp-json/manatee/v1/webhook',
 			'reference' => 'woocommerce_order_42',
 		], 'idem-42');
@@ -39,7 +45,10 @@ final class ApiClientTest extends TestCase
 		self::assertSame('https://api.example.test/v1/btc/payments', $request['url']);
 		self::assertSame('Bearer api-secret', $request['args']['headers']['Authorization']);
 		self::assertSame('idem-42', $request['args']['headers']['Idempotency-Key']);
-		self::assertSame(10000, json_decode($request['args']['body'], true, 512, JSON_THROW_ON_ERROR)['amount_sats']);
+		$payload = json_decode($request['args']['body'], true, 512, JSON_THROW_ON_ERROR);
+		self::assertSame('51.00', $payload['fiat_amount']);
+		self::assertSame('EUR', $payload['fiat_currency']);
+		self::assertArrayNotHasKey('amount_sats', $payload);
 	}
 
 	public function testGetPaymentUsesCurrentBtcPaymentsEndpoint(): void

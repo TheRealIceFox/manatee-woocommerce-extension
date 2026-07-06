@@ -39,7 +39,10 @@ class WC_Order {
 	public function __construct(
 		private readonly int $id = 1,
 		private string $status = 'pending',
-		private bool $paid = false
+		private bool $paid = false,
+		private string $total = '49.99',
+		private string $currency = 'EUR',
+		private string $orderKey = 'wc_order_key'
 	) {
 	}
 
@@ -58,13 +61,28 @@ class WC_Order {
 		return $this->id;
 	}
 
+	public function get_total(): string
+	{
+		return $this->total;
+	}
+
+	public function get_currency(): string
+	{
+		return $this->currency;
+	}
+
+	public function get_order_key(): string
+	{
+		return $this->orderKey;
+	}
+
 	public function has_status($status): bool
 	{
 		$statuses = is_array($status) ? $status : [$status];
 		return in_array($this->status, $statuses, true);
 	}
 
-	public function update_status(string $status): void
+	public function update_status(string $status, string $note = ''): void
 	{
 		$this->status = $status;
 		$this->statusUpdates[] = $status;
@@ -115,6 +133,40 @@ class WC_Order {
 	public function was_saved(): bool
 	{
 		return $this->saved;
+	}
+}
+
+class WC_Payment_Gateway {
+	public string $id = '';
+	public string $icon = '';
+	public bool $has_fields = false;
+	public string $method_title = '';
+	public string $method_description = '';
+	public array $supports = [];
+	public array $form_fields = [];
+	public string $title = '';
+	public string $description = '';
+	public string $enabled = 'no';
+	protected array $settings = [];
+
+	public function init_settings(): void
+	{
+		$this->settings = get_option('woocommerce_' . $this->id . '_settings', []);
+	}
+
+	public function get_option($key, $default = '')
+	{
+		return $this->settings[$key] ?? $default;
+	}
+
+	public function process_admin_options(): bool
+	{
+		return true;
+	}
+
+	public function get_return_url(WC_Order $order): string
+	{
+		return 'https://shop.example.test/order-received/' . $order->get_id();
 	}
 }
 
@@ -171,6 +223,12 @@ if (!function_exists('__')) {
 	}
 }
 
+if (!function_exists('add_action')) {
+	function add_action($hook_name, $callback, $priority = 10, $accepted_args = 1): void
+	{
+	}
+}
+
 if (!function_exists('get_option')) {
 	function get_option($option, $default = false)
 	{
@@ -207,6 +265,13 @@ if (!function_exists('esc_url_raw')) {
 	}
 }
 
+if (!function_exists('esc_html')) {
+	function esc_html($value): string
+	{
+		return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+	}
+}
+
 if (!function_exists('absint')) {
 	function absint($value): int
 	{
@@ -218,6 +283,13 @@ if (!function_exists('untrailingslashit')) {
 	function untrailingslashit($value): string
 	{
 		return rtrim((string) $value, '/');
+	}
+}
+
+if (!function_exists('rest_url')) {
+	function rest_url($path = ''): string
+	{
+		return 'https://shop.example.test/wp-json/' . ltrim((string) $path, '/');
 	}
 }
 
@@ -336,3 +408,4 @@ require_once __DIR__ . '/../includes/class-manatee-api-client.php';
 require_once __DIR__ . '/../includes/class-manatee-order-meta.php';
 require_once __DIR__ . '/../includes/class-manatee-qr-code.php';
 require_once __DIR__ . '/../includes/class-manatee-webhook-controller.php';
+require_once __DIR__ . '/../includes/class-manatee-gateway.php';

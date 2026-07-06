@@ -51,9 +51,6 @@ class Manatee_Admin_Notices {
 			self::render_warning( __( 'Manatee Bitcoin payment webhooks will not work until a webhook secret is configured.', 'manatee-bitcoin-payments' ) );
 		}
 
-		if ( empty( $settings['sats_per_currency_unit'] ) ) {
-			self::render_warning( __( 'Manatee Bitcoin payments need a sats-per-currency-unit value because the Manatee API expects amount_sats.', 'manatee-bitcoin-payments' ) );
-		}
 	}
 
 	private static function is_gateway_settings_screen(): bool {

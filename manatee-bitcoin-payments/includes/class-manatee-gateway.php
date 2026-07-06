@@ -120,16 +120,6 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 					'step' => 1,
 				),
 			),
-			'sats_per_currency_unit' => array(
-				'title'             => __( 'Sats per Currency Unit', 'manatee-bitcoin-payments' ),
-				'type'              => 'number',
-				'description'       => __( 'Used to convert the WooCommerce order total into amount_sats because the Manatee API expects satoshis.', 'manatee-bitcoin-payments' ),
-				'default'           => 0,
-				'custom_attributes' => array(
-					'min'  => 0,
-					'step' => 1,
-				),
-			),
 			'order_status_detected'  => array(
 				'title'       => __( 'Order Status When Detected', 'manatee-bitcoin-payments' ),
 				'type'        => 'select',
@@ -229,9 +219,11 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 			Manatee_Order_Meta::set_payment_intent( $order, $intent );
 			Manatee_Order_Meta::set_checkout_context(
 				$order,
-				(string) $order->get_total(),
-				(string) $order->get_currency(),
-				gmdate( 'c' ),
+				(string) ( $intent['fiat_amount'] ?? $this->format_fiat_amount( $order ) ),
+				(string) ( $intent['fiat_currency'] ?? $order->get_currency() ),
+				(string) ( $intent['exchange_rate'] ?? '' ),
+				(string) ( $intent['exchange_rate_timestamp'] ?? '' ),
+				(string) ( $intent['pricing_source'] ?? '' ),
 				$this->get_environment_mode()
 			);
 			$order->update_status(
@@ -428,7 +420,9 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 			__( 'Amount Sats', 'manatee-bitcoin-payments' )            => $order->get_meta( Manatee_Order_Meta::AMOUNT_SATS, true ),
 			__( 'Fiat Amount', 'manatee-bitcoin-payments' )            => $order->get_meta( Manatee_Order_Meta::FIAT_AMOUNT, true ),
 			__( 'Currency', 'manatee-bitcoin-payments' )               => $order->get_meta( Manatee_Order_Meta::CURRENCY, true ),
+			__( 'Exchange Rate', 'manatee-bitcoin-payments' )          => $order->get_meta( Manatee_Order_Meta::EXCHANGE_RATE, true ),
 			__( 'Rate Timestamp', 'manatee-bitcoin-payments' )         => $order->get_meta( Manatee_Order_Meta::RATE_TIMESTAMP, true ),
+			__( 'Pricing Source', 'manatee-bitcoin-payments' )         => $order->get_meta( Manatee_Order_Meta::PRICING_SOURCE, true ),
 			__( 'Environment', 'manatee-bitcoin-payments' )            => $order->get_meta( Manatee_Order_Meta::ENVIRONMENT_MODE, true ),
 			__( 'Payment Status', 'manatee-bitcoin-payments' )         => $order->get_meta( Manatee_Order_Meta::PAYMENT_STATUS, true ),
 			__( 'TXID', 'manatee-bitcoin-payments' )                   => $order->get_meta( Manatee_Order_Meta::TXID, true ),
@@ -454,13 +448,19 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 	}
 
 	private function build_payment_payload( WC_Order $order ): array {
-		$amount_sats = $this->calculate_amount_sats( $order );
-		if ( $amount_sats <= 0 ) {
-			throw new RuntimeException( 'Sats per currency unit is not configured.' );
+		$fiat_amount = $this->format_fiat_amount( $order );
+		if ( (float) $fiat_amount <= 0 ) {
+			throw new RuntimeException( 'Order total must be greater than zero.' );
+		}
+
+		$fiat_currency = strtoupper( sanitize_text_field( (string) $order->get_currency() ) );
+		if ( ! preg_match( '/^[A-Z]{3}$/', $fiat_currency ) ) {
+			throw new RuntimeException( 'Order currency is not a valid ISO currency code.' );
 		}
 
 		return array(
-			'amount_sats'                => $amount_sats,
+			'fiat_amount'                => $fiat_amount,
+			'fiat_currency'              => $fiat_currency,
 			'webhook_url'                => $this->get_webhook_url(),
 			'required_confirmations'     => $this->get_confirmations_required(),
 			'expires_in'                 => $this->get_payment_expiry_seconds(),
@@ -496,7 +496,7 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 		$settings['webhook_secret']         = isset( $settings['webhook_secret'] ) ? sanitize_text_field( (string) $settings['webhook_secret'] ) : '';
 		$settings['webhook_url_override']   = isset( $settings['webhook_url_override'] ) ? $this->sanitize_optional_http_url( (string) $settings['webhook_url_override'] ) : '';
 		$settings['confirmations_required'] = isset( $settings['confirmations_required'] ) ? (string) min( 6, max( 1, absint( $settings['confirmations_required'] ) ) ) : '2';
-		$settings['sats_per_currency_unit'] = isset( $settings['sats_per_currency_unit'] ) ? (string) absint( $settings['sats_per_currency_unit'] ) : '0';
+		unset( $settings['sats_per_currency_unit'] );
 		$settings['order_status_detected']  = $this->normalize_order_status_for_storage( $settings['order_status_detected'] ?? 'on-hold', 'on-hold' );
 		$settings['order_status_confirmed'] = $this->normalize_order_status_for_storage( $settings['order_status_confirmed'] ?? 'processing', 'processing' );
 		$settings['payment_expiry_minutes'] = isset( $settings['payment_expiry_minutes'] ) ? (string) min( 1440, max( 5, absint( $settings['payment_expiry_minutes'] ) ) ) : '30';
@@ -548,13 +548,15 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 		return array_key_exists( $wc_status, wc_get_order_statuses() ) ? $status : $default;
 	}
 
-	private function calculate_amount_sats( WC_Order $order ): int {
-		$sats_per_currency_unit = absint( $this->get_option( 'sats_per_currency_unit', 0 ) );
-		if ( 0 === $sats_per_currency_unit ) {
-			return 0;
+	private function format_fiat_amount( WC_Order $order ): string {
+		$total = trim( (string) $order->get_total() );
+		$total = str_replace( ',', '.', $total );
+
+		if ( '' === $total || ! is_numeric( $total ) ) {
+			throw new RuntimeException( 'Order total is not numeric.' );
 		}
 
-		return max( 1, (int) round( (float) $order->get_total() * $sats_per_currency_unit ) );
+		return number_format( (float) $total, 2, '.', '' );
 	}
 
 	private function get_webhook_url(): string {

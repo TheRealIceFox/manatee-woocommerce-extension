@@ -11,6 +11,8 @@ The distributable WordPress plugin lives in `manatee-bitcoin-payments/`. Reposit
 ├── .gitea/workflows/tests.yml
 ├── docker-compose.yaml
 ├── seed-products.sh
+├── tools/
+├── wordpress-org-assets/
 └── manatee-bitcoin-payments/
     ├── assets/
     ├── includes/
@@ -32,12 +34,11 @@ Checkout flow:
 
 1. The customer selects Bitcoin at checkout.
 2. The plugin creates a Manatee Bitcoin payment via `POST /v1/btc/payments`.
-3. The returned payment ID, address, amount, status, expiry, checkout fiat amount, currency, rate timestamp, and environment mode are stored on the WooCommerce order through WooCommerce CRUD metadata.
-4. The order is moved to `on-hold`, stock is reduced once, and the cart is emptied.
-5. The customer is redirected to the WooCommerce order received page and shown local Bitcoin payment instructions with a Bitcoin URI, QR code, status, amount, address, and expiry.
-6. Webhooks update the order asynchronously.
-
-Because the Manatee API expects satoshis, configure `Sats per Currency Unit` in the gateway settings. For example, if the store currency is EUR and the current quote is 1 EUR = 1700 sats, set this value to `1700`.
+3. The plugin sends the WooCommerce order total as `fiat_amount` and `fiat_currency` to Manatee.
+4. The returned payment ID, address, satoshi amount, fiat amount, currency, exchange rate, rate timestamp, pricing source, status, expiry, and environment mode are stored on the WooCommerce order through WooCommerce CRUD metadata.
+5. The order is moved to `on-hold`, stock is reduced once, and the cart is emptied.
+6. The customer is redirected to the WooCommerce order received page and shown local Bitcoin payment instructions with a Bitcoin URI, QR code, status, amount, address, and expiry.
+7. Webhooks update the order asynchronously.
 
 ## Important Classes
 
@@ -92,7 +93,6 @@ After WordPress is available, activate WooCommerce and this plugin in the admin 
 * Webhook Secret
 * Webhook URL Override, if the automatically generated WordPress URL is not reachable by the API
 * Environment Mode, using a testnet API key for test mode and a mainnet API key for live mode
-* Sats per Currency Unit
 * Order status mapping
 
 After saving the API Base URL and API Key, use the gateway settings' `Test API connection` button. It sends a read-only `GET /v1/usage` request to verify that WooCommerce can reach Manatee and that the API key is accepted.
@@ -149,6 +149,18 @@ The workflow performs:
 
 The WordPress plugin package should contain the contents of `manatee-bitcoin-payments/`, not this full repository root.
 
+Build the submission ZIP from the repository root:
+
+```sh
+sh tools/build-plugin-zip.sh
+```
+
+The script writes:
+
+```text
+build/manatee-bitcoin-payments.zip
+```
+
 Do not include development-only artifacts such as:
 
 * `vendor/`
@@ -156,6 +168,31 @@ Do not include development-only artifacts such as:
 * `node_modules/`
 * local logs
 * Docker volumes
+
+The plugin's `.distignore` is the source of truth for files excluded from the ZIP.
+
+## WordPress.org Screenshots
+
+The plugin directory screenshots are staged in `wordpress-org-assets/` and referenced by `readme.txt`.
+
+Expected files:
+
+* `screenshot-1.png` - gateway settings
+* `screenshot-2.png` - checkout payment method
+* `screenshot-3.png` - customer payment screen
+* `screenshot-4.png` - WooCommerce order details
+* `screenshot-5.png` - WooCommerce logs/status
+
+Capture them with Playwright from a configured local WooCommerce shop:
+
+```sh
+WC_BASE_URL=http://127.0.0.1:8181 \
+WC_ADMIN_USER=admin \
+WC_ADMIN_PASSWORD=password \
+MANATEE_SCREENSHOT_PAYMENT_URL=http://127.0.0.1:8181/checkout/order-received/... \
+MANATEE_SCREENSHOT_ORDER_URL=http://127.0.0.1:8181/wp-admin/admin.php?page=wc-orders&action=edit&id=... \
+node tools/capture-wordpress-org-screenshots.mjs
+```
 
 ## Checkout Blocks
 
