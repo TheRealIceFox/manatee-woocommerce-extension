@@ -32,7 +32,6 @@ class Manatee_Plugin {
 	public function init(): void {
 		$this->load_files();
 
-		add_action( 'init', array( $this, 'load_textdomain' ) );
 		add_filter( 'woocommerce_payment_gateways', array( $this, 'register_gateway' ) );
 		add_action( 'rest_api_init', array( $this, 'register_webhook_route' ) );
 		add_action( 'wp_enqueue_scripts', array( $this, 'register_blocks_asset' ) );
@@ -61,17 +60,6 @@ class Manatee_Plugin {
 		foreach ( $files as $file ) {
 			require_once MANATEE_BTC_PAYMENTS_PATH . 'includes/' . $file;
 		}
-	}
-
-	/**
-	 * Load translations.
-	 */
-	public function load_textdomain(): void {
-		load_plugin_textdomain(
-			'manatee-bitcoin-payments',
-			false,
-			dirname( plugin_basename( MANATEE_BTC_PAYMENTS_FILE ) ) . '/languages'
-		);
 	}
 
 	/**

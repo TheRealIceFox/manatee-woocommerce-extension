@@ -27,7 +27,7 @@ class Manatee_Admin_Notices {
 
 		printf(
 			'<div class="notice notice-error"><p>%s</p></div>',
-			esc_html__( 'Manatee Bitcoin Payments for WooCommerce requires WooCommerce to be installed and active.', 'manatee-bitcoin-payments' )
+			esc_html__( 'Manatee Bitcoin Payments for WooCommerce requires WooCommerce to be installed and active.', 'manatee-bitcoin-payment-gateway-for-woocommerce' )
 		);
 	}
 
@@ -44,11 +44,11 @@ class Manatee_Admin_Notices {
 		}
 
 		if ( empty( $settings['api_key'] ) ) {
-			self::render_warning( __( 'Manatee Bitcoin payments are missing an API key.', 'manatee-bitcoin-payments' ) );
+			self::render_warning( __( 'Manatee Bitcoin payments are missing an API key.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) );
 		}
 
 		if ( empty( $settings['webhook_secret'] ) ) {
-			self::render_warning( __( 'Manatee Bitcoin payment webhooks will not work until a webhook secret is configured.', 'manatee-bitcoin-payments' ) );
+			self::render_warning( __( 'Manatee Bitcoin payment webhooks will not work until a webhook secret is configured.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) );
 		}
 	}
 
@@ -67,17 +67,17 @@ class Manatee_Admin_Notices {
 		}
 
 		if ( 'success' === $result ) {
-			self::render_success( __( 'Manatee API connection test succeeded.', 'manatee-bitcoin-payments' ) );
+			self::render_success( __( 'Manatee API connection test succeeded.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) );
 			return;
 		}
 
 		$reason = isset( $_GET['manatee_connection_reason'] ) ? sanitize_key( wp_unslash( $_GET['manatee_connection_reason'] ) ) : '';
 		if ( 'missing_credentials' === $reason ) {
-			self::render_error( __( 'Manatee API connection test failed because API Base URL or API Key is missing. Save both settings first.', 'manatee-bitcoin-payments' ) );
+			self::render_error( __( 'Manatee API connection test failed because API Base URL or API Key is missing. Save both settings first.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) );
 			return;
 		}
 
-		self::render_error( __( 'Manatee API connection test failed. Check the API Base URL, API Key, and WooCommerce logs.', 'manatee-bitcoin-payments' ) );
+		self::render_error( __( 'Manatee API connection test failed. Check the API Base URL, API Key, and WooCommerce logs.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) );
 	}
 
 	private static function render_warning( string $message ): void {

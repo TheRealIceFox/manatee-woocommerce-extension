@@ -8,7 +8,7 @@
 defined( 'ABSPATH' ) || exit;
 
 class Manatee_Logger {
-	private const SOURCE = 'manatee-bitcoin-payments';
+	private const SOURCE = 'manatee-bitcoin-payment-gateway-for-woocommerce';
 
 	/**
 	 * Whether debug-level logging is enabled.

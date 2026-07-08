@@ -49,7 +49,7 @@ class Manatee_Blocks_Payment_Method extends \Automattic\WooCommerce\Blocks\Payme
 		);
 
 		if ( function_exists( 'wp_set_script_translations' ) ) {
-			wp_set_script_translations( 'manatee-bitcoin-payments-blocks', 'manatee-bitcoin-payments', MANATEE_BTC_PAYMENTS_PATH . 'languages' );
+			wp_set_script_translations( 'manatee-bitcoin-payments-blocks', 'manatee-bitcoin-payment-gateway-for-woocommerce', MANATEE_BTC_PAYMENTS_PATH . 'languages' );
 		}
 
 		return array( 'manatee-bitcoin-payments-blocks' );
@@ -57,8 +57,8 @@ class Manatee_Blocks_Payment_Method extends \Automattic\WooCommerce\Blocks\Payme
 
 	public function get_payment_method_data(): array {
 		return array(
-			'title'       => isset( $this->settings['title'] ) ? sanitize_text_field( $this->settings['title'] ) : __( 'Bitcoin', 'manatee-bitcoin-payments' ),
-			'description' => isset( $this->settings['description'] ) ? wp_kses_post( $this->settings['description'] ) : __( 'Pay securely with Bitcoin.', 'manatee-bitcoin-payments' ),
+			'title'       => isset( $this->settings['title'] ) ? sanitize_text_field( $this->settings['title'] ) : __( 'Bitcoin', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
+			'description' => isset( $this->settings['description'] ) ? wp_kses_post( $this->settings['description'] ) : __( 'Pay securely with Bitcoin.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
 			'supports'    => $this->get_supported_features(),
 		);
 	}

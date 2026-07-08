@@ -9,7 +9,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Generator: manual scaffold\n"
-"X-Domain: manatee-bitcoin-payments\n"
+"X-Domain: manatee-bitcoin-payment-gateway-for-woocommerce\n"
 
 #. Plugin Name
 msgid "Manatee Bitcoin Payment Gateway for WooCommerce"

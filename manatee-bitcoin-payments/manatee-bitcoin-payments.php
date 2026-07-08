@@ -9,7 +9,9 @@
  * WC requires at least: 8.0
  * Author: Manatee
  * Author URI: https://manatee-api.io
- * Text Domain: manatee-bitcoin-payments
+ * License: GPLv2 or later
+ * License URI: https://www.gnu.org/licenses/gpl-2.0.html
+ * Text Domain: manatee-bitcoin-payment-gateway-for-woocommerce
  * Domain Path: /languages
  *
  * @package Manatee_Bitcoin_Payments
@@ -47,17 +49,6 @@ function manatee_btc_payments_register_blocks_support(): void {
 }
 
 add_action( 'woocommerce_blocks_loaded', 'manatee_btc_payments_register_blocks_support' );
-
-add_action(
-	'init',
-	static function () {
-		load_plugin_textdomain(
-			'manatee-bitcoin-payments',
-			false,
-			dirname( plugin_basename( __FILE__ ) ) . '/languages'
-		);
-	}
-);
 
 add_action(
 	'before_woocommerce_init',

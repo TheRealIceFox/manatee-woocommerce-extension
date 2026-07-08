@@ -52,16 +52,16 @@ class Manatee_Webhook_Controller {
 		$order_key = sanitize_text_field( (string) $request->get_param( 'key' ) );
 
 		if ( 0 === $order_id || '' === $order_key ) {
-			return new WP_REST_Response( array( 'message' => __( 'Missing order credentials.', 'manatee-bitcoin-payments' ) ), 400 );
+			return new WP_REST_Response( array( 'message' => __( 'Missing order credentials.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) ), 400 );
 		}
 
 		$order = wc_get_order( $order_id );
 		if ( ! $order instanceof WC_Order ) {
-			return new WP_REST_Response( array( 'message' => __( 'Order not found.', 'manatee-bitcoin-payments' ) ), 404 );
+			return new WP_REST_Response( array( 'message' => __( 'Order not found.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) ), 404 );
 		}
 
 		if ( ! hash_equals( $order->get_order_key(), $order_key ) ) {
-			return new WP_REST_Response( array( 'message' => __( 'Invalid order key.', 'manatee-bitcoin-payments' ) ), 403 );
+			return new WP_REST_Response( array( 'message' => __( 'Invalid order key.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) ), 403 );
 		}
 
 		$status        = sanitize_key( (string) $order->get_meta( Manatee_Order_Meta::PAYMENT_STATUS, true ) );
@@ -82,12 +82,12 @@ class Manatee_Webhook_Controller {
 		$raw_body = (string) $request->get_body();
 
 		if ( ! $this->is_signature_valid( $request, $raw_body ) ) {
-			return new WP_REST_Response( array( 'message' => __( 'Invalid webhook signature.', 'manatee-bitcoin-payments' ) ), 401 );
+			return new WP_REST_Response( array( 'message' => __( 'Invalid webhook signature.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) ), 401 );
 		}
 
 		$event = json_decode( $raw_body, true );
 		if ( ! is_array( $event ) || JSON_ERROR_NONE !== json_last_error() ) {
-			return new WP_REST_Response( array( 'message' => __( 'Invalid JSON.', 'manatee-bitcoin-payments' ) ), 400 );
+			return new WP_REST_Response( array( 'message' => __( 'Invalid JSON.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) ), 400 );
 		}
 
 		$event_id = sanitize_text_field(
@@ -106,7 +106,7 @@ class Manatee_Webhook_Controller {
 		$data     = isset( $event['data'] ) && is_array( $event['data'] ) ? $event['data'] : array();
 
 		if ( '' === $event_id || '' === $type || empty( $data['payment_id'] ) ) {
-			return new WP_REST_Response( array( 'message' => __( 'Missing required webhook fields.', 'manatee-bitcoin-payments' ) ), 400 );
+			return new WP_REST_Response( array( 'message' => __( 'Missing required webhook fields.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) ), 400 );
 		}
 
 		if ( ! in_array( $type, self::ALLOWED_EVENTS, true ) ) {
@@ -116,13 +116,13 @@ class Manatee_Webhook_Controller {
 
 		$dedupe_key = 'manatee_event_' . md5( $event_id );
 		if ( get_transient( $dedupe_key ) ) {
-			return new WP_REST_Response( array( 'message' => __( 'Event already processed.', 'manatee-bitcoin-payments' ) ), 200 );
+			return new WP_REST_Response( array( 'message' => __( 'Event already processed.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) ), 200 );
 		}
 
 		$order = $this->find_order( $data );
 		if ( ! $order ) {
 			$this->logger->warning( 'Manatee webhook order was not found.', array( 'event_id' => $event_id ) );
-			return new WP_REST_Response( array( 'message' => __( 'Order not found.', 'manatee-bitcoin-payments' ) ), 404 );
+			return new WP_REST_Response( array( 'message' => __( 'Order not found.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) ), 404 );
 		}
 
 		$payment_intent_id = sanitize_text_field( (string) $data['payment_id'] );
@@ -137,7 +137,7 @@ class Manatee_Webhook_Controller {
 					'payment_intent_id' => $payment_intent_id,
 				)
 			);
-			return new WP_REST_Response( array( 'message' => __( 'Order payment intent is missing.', 'manatee-bitcoin-payments' ) ), 409 );
+			return new WP_REST_Response( array( 'message' => __( 'Order payment intent is missing.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) ), 409 );
 		}
 
 		if ( $stored_intent_id !== $payment_intent_id ) {
@@ -150,7 +150,7 @@ class Manatee_Webhook_Controller {
 					'webhook_payment_intent_id' => $payment_intent_id,
 				)
 			);
-			return new WP_REST_Response( array( 'message' => __( 'Payment intent mismatch.', 'manatee-bitcoin-payments' ) ), 409 );
+			return new WP_REST_Response( array( 'message' => __( 'Payment intent mismatch.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) ), 409 );
 		}
 
 		$processed = $this->apply_event_to_order( $order, $type, $data );
@@ -158,7 +158,7 @@ class Manatee_Webhook_Controller {
 			set_transient( $dedupe_key, '1', WEEK_IN_SECONDS );
 		}
 
-		return new WP_REST_Response( array( 'message' => $processed ? __( 'Webhook processed.', 'manatee-bitcoin-payments' ) : 'ignored' ), 200 );
+		return new WP_REST_Response( array( 'message' => $processed ? __( 'Webhook processed.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) : 'ignored' ), 200 );
 	}
 
 	private function is_signature_valid( WP_REST_Request $request, string $raw_body ): bool {
@@ -264,7 +264,7 @@ class Manatee_Webhook_Controller {
 
 		if ( 'payment.confirmed' === $type && $order->has_status( array( 'cancelled', 'failed' ) ) ) {
 			$this->update_payment_meta( $order, $status, $txid, $confirmations );
-			$order->add_order_note( __( 'Bitcoin payment confirmed after order was cancelled or failed. Manual review required.', 'manatee-bitcoin-payments' ) );
+			$order->add_order_note( __( 'Bitcoin payment confirmed after order was cancelled or failed. Manual review required.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) );
 			// Conservative choice: leave cancelled/failed unchanged to avoid automatic fulfillment.
 			$order->save();
 			return true;
@@ -280,13 +280,13 @@ class Manatee_Webhook_Controller {
 				$this->handle_confirmed( $order, $txid, $confirmations );
 				break;
 			case 'payment.expired':
-				$this->handle_terminal_unpaid_event( $order, 'expired', 'cancelled', $txid, $confirmations, __( 'Bitcoin payment expired.', 'manatee-bitcoin-payments' ) );
+				$this->handle_terminal_unpaid_event( $order, 'expired', 'cancelled', $txid, $confirmations, __( 'Bitcoin payment expired.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) );
 				break;
 			case 'payment.failed':
-				$this->handle_terminal_unpaid_event( $order, 'failed', 'failed', $txid, $confirmations, __( 'Bitcoin payment failed.', 'manatee-bitcoin-payments' ) );
+				$this->handle_terminal_unpaid_event( $order, 'failed', 'failed', $txid, $confirmations, __( 'Bitcoin payment failed.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) );
 				break;
 			case 'payment.cancelled':
-				$this->handle_terminal_unpaid_event( $order, 'cancelled', 'cancelled', $txid, $confirmations, __( 'Bitcoin payment cancelled.', 'manatee-bitcoin-payments' ) );
+				$this->handle_terminal_unpaid_event( $order, 'cancelled', 'cancelled', $txid, $confirmations, __( 'Bitcoin payment cancelled.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) );
 				break;
 		}
 
@@ -309,18 +309,18 @@ class Manatee_Webhook_Controller {
 	private function status_label( string $status ): string {
 		switch ( $status ) {
 			case 'detected':
-				return __( 'Payment seen, waiting for confirmations', 'manatee-bitcoin-payments' );
+				return __( 'Payment seen, waiting for confirmations', 'manatee-bitcoin-payment-gateway-for-woocommerce' );
 			case 'confirmed':
-				return __( 'Payment confirmed', 'manatee-bitcoin-payments' );
+				return __( 'Payment confirmed', 'manatee-bitcoin-payment-gateway-for-woocommerce' );
 			case 'expired':
-				return __( 'Payment expired', 'manatee-bitcoin-payments' );
+				return __( 'Payment expired', 'manatee-bitcoin-payment-gateway-for-woocommerce' );
 			case 'cancelled':
-				return __( 'Payment cancelled', 'manatee-bitcoin-payments' );
+				return __( 'Payment cancelled', 'manatee-bitcoin-payment-gateway-for-woocommerce' );
 			case 'failed':
-				return __( 'Payment failed', 'manatee-bitcoin-payments' );
+				return __( 'Payment failed', 'manatee-bitcoin-payment-gateway-for-woocommerce' );
 			case 'pending':
 			case '':
-				return __( 'Waiting for payment', 'manatee-bitcoin-payments' );
+				return __( 'Waiting for payment', 'manatee-bitcoin-payment-gateway-for-woocommerce' );
 			default:
 				return ucfirst( str_replace( '_', ' ', sanitize_text_field( $status ) ) );
 		}
@@ -330,10 +330,10 @@ class Manatee_Webhook_Controller {
 		$note = '' !== $txid
 			? sprintf(
 				/* translators: %s: transaction id. */
-				__( 'Bitcoin payment detected. TXID: %s', 'manatee-bitcoin-payments' ),
+				__( 'Bitcoin payment detected. TXID: %s', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
 				$txid
 			)
-			: __( 'Bitcoin payment detected.', 'manatee-bitcoin-payments' );
+			: __( 'Bitcoin payment detected.', 'manatee-bitcoin-payment-gateway-for-woocommerce' );
 
 		$order->add_order_note( $note );
 
@@ -346,7 +346,7 @@ class Manatee_Webhook_Controller {
 		$order->add_order_note(
 			sprintf(
 				/* translators: %d: confirmation count. */
-				__( 'Bitcoin payment confirmed with %d confirmations.', 'manatee-bitcoin-payments' ),
+				__( 'Bitcoin payment confirmed with %d confirmations.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
 				$confirmations
 			)
 		);

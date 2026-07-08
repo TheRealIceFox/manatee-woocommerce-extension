@@ -25,7 +25,7 @@ class Manatee_Admin_Actions {
 	public static function test_connection(): void {
 		if ( ! current_user_can( 'manage_woocommerce' ) ) {
 			wp_die(
-				esc_html__( 'You are not allowed to test this connection.', 'manatee-bitcoin-payments' ),
+				esc_html__( 'You are not allowed to test this connection.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
 				'',
 				array( 'response' => 403 )
 			);
