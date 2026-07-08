@@ -35,6 +35,47 @@ class Manatee_Webhook_Controller {
 				'permission_callback' => '__return_true',
 			)
 		);
+
+		register_rest_route(
+			'manatee/v1',
+			'/order-payment-status',
+			array(
+				'methods'             => WP_REST_Server::READABLE,
+				'callback'            => array( $this, 'order_payment_status' ),
+				'permission_callback' => '__return_true',
+			)
+		);
+	}
+
+	public function order_payment_status( WP_REST_Request $request ): WP_REST_Response {
+		$order_id  = absint( $request->get_param( 'order_id' ) );
+		$order_key = sanitize_text_field( (string) $request->get_param( 'key' ) );
+
+		if ( 0 === $order_id || '' === $order_key ) {
+			return new WP_REST_Response( array( 'message' => __( 'Missing order credentials.', 'manatee-bitcoin-payments' ) ), 400 );
+		}
+
+		$order = wc_get_order( $order_id );
+		if ( ! $order instanceof WC_Order ) {
+			return new WP_REST_Response( array( 'message' => __( 'Order not found.', 'manatee-bitcoin-payments' ) ), 404 );
+		}
+
+		if ( ! hash_equals( $order->get_order_key(), $order_key ) ) {
+			return new WP_REST_Response( array( 'message' => __( 'Invalid order key.', 'manatee-bitcoin-payments' ) ), 403 );
+		}
+
+		$status        = sanitize_key( (string) $order->get_meta( Manatee_Order_Meta::PAYMENT_STATUS, true ) );
+		$confirmations = absint( $order->get_meta( Manatee_Order_Meta::CONFIRMATIONS, true ) );
+
+		return new WP_REST_Response(
+			array(
+				'payment_status' => '' !== $status ? $status : 'pending',
+				'status_label'   => $this->status_label( $status ),
+				'confirmations'  => $confirmations,
+				'is_terminal'    => in_array( $status, array( 'confirmed', 'expired', 'cancelled', 'failed' ), true ),
+			),
+			200
+		);
 	}
 
 	public function handle( WP_REST_Request $request ): WP_REST_Response {
@@ -263,6 +304,26 @@ class Manatee_Webhook_Controller {
 		}
 
 		Manatee_Order_Meta::set_confirmations( $order, $confirmations );
+	}
+
+	private function status_label( string $status ): string {
+		switch ( $status ) {
+			case 'detected':
+				return __( 'Payment seen, waiting for confirmations', 'manatee-bitcoin-payments' );
+			case 'confirmed':
+				return __( 'Payment confirmed', 'manatee-bitcoin-payments' );
+			case 'expired':
+				return __( 'Payment expired', 'manatee-bitcoin-payments' );
+			case 'cancelled':
+				return __( 'Payment cancelled', 'manatee-bitcoin-payments' );
+			case 'failed':
+				return __( 'Payment failed', 'manatee-bitcoin-payments' );
+			case 'pending':
+			case '':
+				return __( 'Waiting for payment', 'manatee-bitcoin-payments' );
+			default:
+				return ucfirst( str_replace( '_', ' ', sanitize_text_field( $status ) ) );
+		}
 	}
 
 	private function handle_detected( WC_Order $order, string $txid ): void {

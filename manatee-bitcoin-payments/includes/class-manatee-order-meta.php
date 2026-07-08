@@ -23,6 +23,7 @@ class Manatee_Order_Meta {
 	public const ENVIRONMENT_MODE  = '_manatee_environment_mode';
 	public const STOCK_REDUCED     = '_manatee_stock_reduced';
 	public const STOCK_RESTORED    = '_manatee_stock_restored';
+	public const CANCEL_REVIEW_NOTE_ADDED = '_manatee_cancel_review_note_added';
 
 	public static function get_payment_intent_id( WC_Order $order ): string {
 		return (string) $order->get_meta( self::PAYMENT_INTENT_ID, true );
@@ -87,5 +88,13 @@ class Manatee_Order_Meta {
 
 	public static function was_stock_restored( WC_Order $order ): bool {
 		return 'yes' === $order->get_meta( self::STOCK_RESTORED, true );
+	}
+
+	public static function set_cancel_review_note_added( WC_Order $order, bool $added ): void {
+		$order->update_meta_data( self::CANCEL_REVIEW_NOTE_ADDED, $added ? 'yes' : 'no' );
+	}
+
+	public static function was_cancel_review_note_added( WC_Order $order ): bool {
+		return 'yes' === $order->get_meta( self::CANCEL_REVIEW_NOTE_ADDED, true );
 	}
 }

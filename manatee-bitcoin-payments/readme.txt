@@ -2,7 +2,7 @@
 Contributors: manatee
 Tags: woocommerce, bitcoin, payment gateway, btc, crypto payments
 Requires at least: 6.5
-Tested up to: 6.5
+Tested up to: 7.0
 Requires PHP: 8.1
 Stable tag: 0.1.0
 License: GPLv2 or later
@@ -25,9 +25,11 @@ The plugin is built for merchants and developers who want to accept on-chain Bit
 * Test and live environment mode setting.
 * API key, webhook secret, confirmation count, and payment expiry settings.
 * Read-only API connection test from the WooCommerce gateway settings screen.
-* Customer payment screen with Bitcoin address, satoshi amount, wallet URI, local QR code, expiry, and status.
+* Customer payment screen with Bitcoin address, satoshi amount, wallet URI, local QR code, expiry, and automatic status polling.
+* Classic checkout and WooCommerce Checkout Blocks support.
 * Signed webhook verification with timestamp and event ID handling.
 * Automatic WooCommerce order updates after Manatee payment events.
+* Pending Manatee payments are cancelled when the WooCommerce order is cancelled.
 * Order metadata for payment ID, Bitcoin address, satoshi amount, fiat amount, currency, exchange rate, rate timestamp, pricing source, environment mode, transaction ID, confirmations, status, and expiry.
 * WooCommerce logging with secret redaction.
 * WooCommerce HPOS compatibility.
@@ -41,6 +43,8 @@ The plugin is built for merchants and developers who want to accept on-chain Bit
 5. Manatee monitors the Bitcoin payment lifecycle and sends signed webhook events to the shop.
 6. The plugin verifies the webhook signature, timestamp, event ID, payment ID, and order mapping before mutating the WooCommerce order.
 7. WooCommerce order status and Manatee payment metadata are updated automatically.
+8. If a pending WooCommerce order is cancelled, the plugin asks Manatee to cancel the pending payment. Payments already detected on-chain are left for manual review.
+9. The order received page polls the shop for verified status updates using the WooCommerce order key.
 
 == Installation ==
 
@@ -55,7 +59,7 @@ The plugin is built for merchants and developers who want to accept on-chain Bit
 Before accepting payments, configure the gateway in WooCommerce > Settings > Payments > Bitcoin via Manatee:
 
 * Environment Mode: choose Test or Live.
-* API Base URL: enter the Manatee API base URL.
+* API Base URL: use `https://api.manatee-api.io` unless Manatee support tells you otherwise.
 * API Key: enter the Manatee API key for the selected environment.
 * Webhook Secret: enter the secret used to verify Manatee webhook signatures.
 * Webhook URL Override: leave empty unless Manatee cannot reach the automatically generated WordPress REST endpoint.
@@ -102,6 +106,10 @@ Manatee sends a signed confirmation event. The plugin verifies the event, stores
 
 The plugin handles signed terminal events and can move the order to the configured unpaid or failed state without completing the payment.
 
+= What happens if I cancel a WooCommerce order? =
+
+If the Manatee payment is still pending, the plugin calls the Manatee cancellation endpoint and stores the cancelled status on the order. If a Bitcoin transaction was already detected or confirmed, the plugin does not automatically cancel the payment and adds an order note for manual review.
+
 = Does this support Lightning payments? =
 
 No. Version 0.1.0 focuses on on-chain Bitcoin payments.
@@ -112,7 +120,7 @@ Yes. The plugin declares WooCommerce custom order tables compatibility and uses 
 
 = Does this plugin support Checkout Blocks? =
 
-The plugin includes initial Blocks payment method registration. Classic checkout is the stable MVP path for version 0.1.0.
+Yes. The plugin registers the Manatee Bitcoin payment method for both classic checkout and WooCommerce Checkout Blocks.
 
 == Screenshots ==
 
@@ -136,12 +144,14 @@ Webhook events are verified with the `X-Manatee-Signature`, `X-Manatee-Timestamp
 
 * Initial WordPress.org submission candidate.
 * Added classic WooCommerce checkout support.
+* Added WooCommerce Checkout Blocks support.
 * Added Manatee API payment creation.
-* Added customer Bitcoin payment instructions with wallet URI and local QR code.
+* Added pending payment cancellation when WooCommerce orders are cancelled.
+* Added customer Bitcoin payment instructions with wallet URI, local QR code, and automatic status polling.
 * Added signed timestamped webhook verification.
 * Added WooCommerce order metadata and status updates.
 * Added API connection test and setup feedback.
-* Added WooCommerce HPOS compatibility and basic Blocks preparation.
+* Added WooCommerce HPOS compatibility.
 
 == Upgrade Notice ==
 

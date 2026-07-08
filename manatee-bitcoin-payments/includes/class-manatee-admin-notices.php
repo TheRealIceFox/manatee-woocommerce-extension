@@ -50,7 +50,6 @@ class Manatee_Admin_Notices {
 		if ( empty( $settings['webhook_secret'] ) ) {
 			self::render_warning( __( 'Manatee Bitcoin payment webhooks will not work until a webhook secret is configured.', 'manatee-bitcoin-payments' ) );
 		}
-
 	}
 
 	private static function is_gateway_settings_screen(): bool {

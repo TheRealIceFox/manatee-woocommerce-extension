@@ -10,6 +10,20 @@ defined( 'ABSPATH' ) || exit;
 class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 	private Manatee_Logger $manatee_logger;
 
+	/**
+	 * Tracks payment instructions already rendered during the current request.
+	 *
+	 * @var array<string,bool>
+	 */
+	private static array $rendered_payment_instructions = array();
+
+	/**
+	 * Tracks admin order metadata blocks already rendered during the current request.
+	 *
+	 * @var array<string,bool>
+	 */
+	private static array $rendered_admin_order_details = array();
+
 	public function __construct() {
 		$this->id                 = 'manatee_bitcoin';
 		$this->icon               = '';
@@ -30,6 +44,7 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 		add_action( 'woocommerce_admin_order_data_after_billing_address', array( $this, 'render_admin_order_details' ) );
 		add_action( 'woocommerce_receipt_' . $this->id, array( $this, 'receipt_page' ) );
 		add_action( 'woocommerce_thankyou_' . $this->id, array( $this, 'thankyou_page' ) );
+		add_action( 'woocommerce_order_status_cancelled', array( $this, 'maybe_cancel_manatee_payment' ), 10, 2 );
 	}
 
 	/**
@@ -279,6 +294,55 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 	}
 
 	/**
+	 * Cancel the Manatee payment when a pending WooCommerce order is cancelled.
+	 *
+	 * @param int           $order_id Order ID.
+	 * @param WC_Order|null $order    Order object supplied by WooCommerce.
+	 */
+	public function maybe_cancel_manatee_payment( $order_id, $order = null ): void {
+		if ( ! $order instanceof WC_Order ) {
+			$order = wc_get_order( $order_id );
+		}
+
+		if ( ! $order instanceof WC_Order ) {
+			return;
+		}
+
+		$payment_id = Manatee_Order_Meta::get_payment_intent_id( $order );
+		if ( '' === $payment_id ) {
+			return;
+		}
+
+		$payment_status = sanitize_key( (string) $order->get_meta( Manatee_Order_Meta::PAYMENT_STATUS, true ) );
+		if ( ! in_array( $payment_status, array( '', 'pending' ), true ) ) {
+			if ( ! Manatee_Order_Meta::was_cancel_review_note_added( $order ) ) {
+				$order->add_order_note( __( 'WooCommerce order was cancelled, but the Manatee payment was already in progress. Manual review may be required.', 'manatee-bitcoin-payments' ) );
+				Manatee_Order_Meta::set_cancel_review_note_added( $order, true );
+			}
+			$order->save();
+			return;
+		}
+
+		try {
+			$intent = $this->get_api_client()->cancel_payment_intent( $payment_id );
+			Manatee_Order_Meta::set_status( $order, (string) ( $intent['status'] ?? 'cancelled' ) );
+			$order->add_order_note( __( 'Manatee Bitcoin payment cancelled after WooCommerce order cancellation.', 'manatee-bitcoin-payments' ) );
+			$order->save();
+		} catch ( RuntimeException $exception ) {
+			$this->manatee_logger->error(
+				'Could not cancel Manatee payment after WooCommerce order cancellation.',
+				array(
+					'order_id'   => $order->get_id(),
+					'payment_id' => $payment_id,
+					'error'      => $exception->getMessage(),
+				)
+			);
+			$order->add_order_note( __( 'Could not cancel the Manatee Bitcoin payment automatically. Manual review required.', 'manatee-bitcoin-payments' ) );
+			$order->save();
+		}
+	}
+
+	/**
 	 * Render the customer-facing Bitcoin instructions for one WooCommerce order.
 	 */
 	private function render_payment_instructions( $order_id ): void {
@@ -298,15 +362,26 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 			return;
 		}
 
+		$render_key = (string) $order->get_id();
+		if ( isset( self::$rendered_payment_instructions[ $render_key ] ) ) {
+			return;
+		}
+		self::$rendered_payment_instructions[ $render_key ] = true;
+
 		$bitcoin_uri  = $this->build_bitcoin_uri( $address, absint( $amount_sats ) );
 		$qr_data_uri  = Manatee_QR_Code::svg_data_uri( $bitcoin_uri );
 
-		echo '<section class="manatee-bitcoin-instructions">';
+		printf(
+			'<section class="manatee-bitcoin-instructions" data-manatee-payment-status data-status-url="%1$s" data-order-id="%2$d" data-order-key="%3$s" data-poll-interval="5000">',
+			esc_url( rest_url( 'manatee/v1/order-payment-status' ) ),
+			absint( $order->get_id() ),
+			esc_attr( $order->get_order_key() )
+		);
 		echo '<div class="manatee-payment-card">';
 		echo '<div class="manatee-payment-summary">';
 		echo '<p class="manatee-payment-eyebrow">' . esc_html__( 'Bitcoin payment', 'manatee-bitcoin-payments' ) . '</p>';
 		echo '<h2>' . esc_html__( 'Send Bitcoin to complete your order', 'manatee-bitcoin-payments' ) . '</h2>';
-		echo '<p>' . esc_html__( 'Send the exact amount below. This page updates after Manatee sends verified payment events to the shop.', 'manatee-bitcoin-payments' ) . '</p>';
+		echo '<p>' . esc_html__( 'Send the exact amount below. This page checks for verified payment updates automatically.', 'manatee-bitcoin-payments' ) . '</p>';
 
 		echo '<dl class="manatee-payment-details">';
 		$this->render_detail_row( __( 'Amount', 'manatee-bitcoin-payments' ), number_format_i18n( absint( $amount_sats ) ) . ' sats' );
@@ -339,10 +414,10 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 		}
 		echo '<div class="manatee-payment-status">';
 		echo '<span>' . esc_html__( 'Status', 'manatee-bitcoin-payments' ) . '</span>';
-		echo '<strong>' . esc_html( $this->status_label( $payment_status ) ) . '</strong>';
+		echo '<strong data-manatee-status-label>' . esc_html( $this->status_label( $payment_status ) ) . '</strong>';
 		if ( '' !== $confirmations ) {
 			printf(
-				'<small>%s</small>',
+				'<small data-manatee-confirmations>%s</small>',
 				esc_html(
 					sprintf(
 						/* translators: %d: Bitcoin confirmation count. */
@@ -351,6 +426,8 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 					)
 				)
 			);
+		} else {
+			echo '<small data-manatee-confirmations hidden></small>';
 		}
 		echo '</div>';
 		echo '</div>';
@@ -413,6 +490,12 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 		if ( $this->id !== $order->get_payment_method() ) {
 			return;
 		}
+
+		$order_id = (string) $order->get_id();
+		if ( isset( self::$rendered_admin_order_details[ $order_id ] ) ) {
+			return;
+		}
+		self::$rendered_admin_order_details[ $order_id ] = true;
 
 		$fields = array(
 			__( 'Manatee Payment Intent', 'manatee-bitcoin-payments' ) => $order->get_meta( Manatee_Order_Meta::PAYMENT_INTENT_ID, true ),

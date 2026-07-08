@@ -187,6 +187,41 @@ final class WebhookControllerTest extends TestCase
 		);
 	}
 
+	public function testOrderPaymentStatusReturnsCurrentMetaForValidOrderKey(): void
+	{
+		$order = $this->orderWithPaymentId('pay_123', 42);
+		$order->update_meta_data(Manatee_Order_Meta::PAYMENT_STATUS, 'detected');
+		$order->update_meta_data(Manatee_Order_Meta::CONFIRMATIONS, 1);
+		$GLOBALS['manatee_test_orders'][$order->get_id()] = $order;
+
+		$response = (new Manatee_Webhook_Controller())->order_payment_status(new WP_REST_Request('', [], [
+			'order_id' => '42',
+			'key' => $order->get_order_key(),
+		]));
+
+		self::assertSame(200, $response->get_status());
+		self::assertSame([
+			'payment_status' => 'detected',
+			'status_label' => 'Payment seen, waiting for confirmations',
+			'confirmations' => 1,
+			'is_terminal' => false,
+		], $response->get_data());
+	}
+
+	public function testOrderPaymentStatusRejectsInvalidOrderKey(): void
+	{
+		$order = $this->orderWithPaymentId('pay_123', 42);
+		$GLOBALS['manatee_test_orders'][$order->get_id()] = $order;
+
+		$response = (new Manatee_Webhook_Controller())->order_payment_status(new WP_REST_Request('', [], [
+			'order_id' => '42',
+			'key' => 'wrong-key',
+		]));
+
+		self::assertSame(403, $response->get_status());
+		self::assertSame(['message' => 'Invalid order key.'], $response->get_data());
+	}
+
 	private function orderWithPaymentId(string $paymentId, int $id = 1, string $status = 'pending', bool $paid = false): WC_Order
 	{
 		$order = new WC_Order($id, $status, $paid);

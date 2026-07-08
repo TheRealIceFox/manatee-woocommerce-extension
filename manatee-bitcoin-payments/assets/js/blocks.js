@@ -1,31 +1,42 @@
 ( function () {
-	const settings = window.wc && window.wc.wcSettings
-		? window.wc.wcSettings.getSetting( 'manatee_bitcoin_data', {} )
+	const wc = window.wc || {};
+	const wp = window.wp || {};
+	const settings = wc.wcSettings
+		? wc.wcSettings.getSetting( 'manatee_bitcoin_data', {} )
 		: {};
 
 	const label = settings.title || 'Bitcoin';
 	const description = settings.description || 'Pay securely with Bitcoin.';
+	const supports = settings.supports || [ 'products' ];
+	const decodeEntities = wp.htmlEntities && wp.htmlEntities.decodeEntities
+		? wp.htmlEntities.decodeEntities
+		: function ( value ) {
+			return value;
+		};
+	const createElement = wp.element && wp.element.createElement
+		? wp.element.createElement
+		: null;
 
 	const Content = function () {
-		return window.wp.element.createElement( 'span', {
+		return createElement( 'span', {
 			dangerouslySetInnerHTML: { __html: description },
 		} );
 	};
 
-	if ( window.wc && window.wc.wcBlocksRegistry ) {
-		window.wc.wcBlocksRegistry.registerPaymentMethod( {
+	if ( createElement && wc.wcBlocksRegistry && wc.wcBlocksRegistry.registerPaymentMethod ) {
+		wc.wcBlocksRegistry.registerPaymentMethod( {
 			name: 'manatee_bitcoin',
-			label: window.wp.htmlEntities.decodeEntities( label ),
-			content: window.wp.element.createElement( Content, null ),
-			edit: window.wp.element.createElement( Content, null ),
+			paymentMethodId: 'manatee_bitcoin',
+			label: decodeEntities( label ),
+			content: createElement( Content, null ),
+			edit: createElement( Content, null ),
 			canMakePayment: function () {
 				return true;
 			},
-			ariaLabel: window.wp.htmlEntities.decodeEntities( label ),
+			ariaLabel: decodeEntities( label ),
 			supports: {
-				features: [ 'products' ],
+				features: supports,
 			},
 		} );
 	}
 }() );
-

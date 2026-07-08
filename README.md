@@ -39,11 +39,13 @@ Checkout flow:
 5. The order is moved to `on-hold`, stock is reduced once, and the cart is emptied.
 6. The customer is redirected to the WooCommerce order received page and shown local Bitcoin payment instructions with a Bitcoin URI, QR code, status, amount, address, and expiry.
 7. Webhooks update the order asynchronously.
+8. The order received page polls the shop for verified status updates using the WooCommerce order ID and order key.
 
 ## Important Classes
 
-* `Manatee_Plugin` bootstraps includes, gateway registration, REST routes, translations, and Blocks preparation.
-* `Manatee_Bitcoin_Gateway` owns WooCommerce settings and classic checkout processing.
+* `Manatee_Plugin` bootstraps includes, gateway registration, REST routes, translations, and frontend/admin assets.
+* `Manatee_Bitcoin_Gateway` owns WooCommerce settings, checkout payment processing, payment instructions, and WooCommerce cancellation sync.
+* `Manatee_Blocks_Payment_Method` registers the Manatee payment method for WooCommerce Checkout Blocks.
 * `Manatee_Admin_Actions` handles admin-only actions such as the read-only API connection test.
 * `Manatee_API_Client` wraps `wp_remote_post()` and `wp_remote_get()` for Manatee endpoints.
 * `Manatee_Webhook_Controller` verifies signatures, deduplicates events, matches payments to orders, and updates order state.
@@ -130,7 +132,7 @@ composer lint
 node --check assets/js/blocks.js
 ```
 
-The PHPUnit suite covers the current `/v1/btc/payments` API contract, the read-only `/v1/usage` connection test, WooCommerce order meta persistence, recursive log redaction, and hardened webhook behavior for invalid secrets, unknown events, duplicate events, payment ID mismatches, paid-order terminal events, and late confirmations after cancelled orders.
+The PHPUnit suite covers the current `/v1/btc/payments` API contract, pending payment cancellation, order-key-protected status polling, the read-only `/v1/usage` connection test, WooCommerce order meta persistence, recursive log redaction, and hardened webhook behavior for invalid secrets, unknown events, duplicate events, payment ID mismatches, paid-order terminal events, and late confirmations after cancelled orders.
 
 ## CI
 
@@ -196,16 +198,12 @@ node tools/capture-wordpress-org-screenshots.mjs
 
 ## Checkout Blocks
 
-`assets/js/blocks.js` and `Manatee_Blocks_Payment_Method` provide initial payment method registration for WooCommerce Blocks. Classic checkout remains the primary supported path.
+`assets/js/blocks.js` and `Manatee_Blocks_Payment_Method` register the Manatee payment method for WooCommerce Checkout Blocks. The Blocks integration uses the same gateway ID (`manatee_bitcoin`) and server-side payment creation path as classic checkout, so payment creation, order metadata, webhook updates, and cancellation behavior stay consistent across both checkout experiences.
 
-Open production tasks for Blocks support:
-
-* Add a proper `@wordpress/scripts` build.
-* Replace the direct script with translated React components.
-* Add end-to-end tests against WooCommerce Blocks checkout.
+Before a WordPress.org submission, verify both classic checkout and Checkout Blocks against a real WooCommerce test shop.
 
 ## TODO
 
 * Generate a complete POT file with WP-CLI or WordPress i18n tools.
 * Add WooCommerce integration tests against a real WordPress/WooCommerce test environment.
-* Expand Checkout Blocks support beyond the initial direct script.
+* Consider a proper `@wordpress/scripts` build if the Blocks UI grows beyond the current lightweight direct script.

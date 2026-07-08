@@ -68,6 +68,28 @@ class Manatee_API_Client {
 	}
 
 	/**
+	 * Cancel a pending Bitcoin payment.
+	 *
+	 * @throws RuntimeException When the request fails.
+	 */
+	public function cancel_payment_intent( string $payment_intent_id ): array {
+		$endpoint_path = '/v1/btc/payments/' . rawurlencode( $payment_intent_id ) . '/cancel';
+		$response      = wp_remote_post(
+			$this->build_url( $endpoint_path ),
+			array(
+				'timeout' => 20,
+				'headers' => array(
+					'Authorization' => 'Bearer ' . $this->api_key,
+					'Content-Type'  => 'application/json',
+				),
+				'body'    => '{}',
+			)
+		);
+
+		return $this->handle_response( $response, 'cancel_payment', $endpoint_path );
+	}
+
+	/**
 	 * Verify that the configured API base URL and key can reach Manatee.
 	 *
 	 * @throws RuntimeException When the request fails.

@@ -22,6 +22,32 @@ define( 'MANATEE_BTC_PAYMENTS_FILE', __FILE__ );
 define( 'MANATEE_BTC_PAYMENTS_PATH', plugin_dir_path( __FILE__ ) );
 define( 'MANATEE_BTC_PAYMENTS_URL', plugin_dir_url( __FILE__ ) );
 
+/**
+ * Register WooCommerce Checkout Blocks support as soon as Blocks is available.
+ */
+function manatee_btc_payments_register_blocks_support(): void {
+	if ( ! class_exists( 'WooCommerce' ) || ! class_exists( 'WC_Payment_Gateway' ) ) {
+		return;
+	}
+
+	if ( ! class_exists( 'Automattic\WooCommerce\Blocks\Payments\Integrations\AbstractPaymentMethodType' ) ) {
+		return;
+	}
+
+	require_once MANATEE_BTC_PAYMENTS_PATH . 'includes/class-manatee-logger.php';
+	require_once MANATEE_BTC_PAYMENTS_PATH . 'includes/class-manatee-gateway.php';
+	require_once MANATEE_BTC_PAYMENTS_PATH . 'includes/class-manatee-blocks-payment-method.php';
+
+	add_action(
+		'woocommerce_blocks_payment_method_type_registration',
+		static function ( $payment_method_registry ): void {
+			$payment_method_registry->register( new Manatee_Blocks_Payment_Method() );
+		}
+	);
+}
+
+add_action( 'woocommerce_blocks_loaded', 'manatee_btc_payments_register_blocks_support' );
+
 add_action(
 	'init',
 	static function () {
@@ -38,6 +64,7 @@ add_action(
 	static function () {
 		if ( class_exists( '\Automattic\WooCommerce\Utilities\FeaturesUtil' ) ) {
 			\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'custom_order_tables', __FILE__, true );
+			\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'cart_checkout_blocks', __FILE__, true );
 		}
 	}
 );

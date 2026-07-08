@@ -35,7 +35,6 @@ class Manatee_Plugin {
 		add_action( 'init', array( $this, 'load_textdomain' ) );
 		add_filter( 'woocommerce_payment_gateways', array( $this, 'register_gateway' ) );
 		add_action( 'rest_api_init', array( $this, 'register_webhook_route' ) );
-		add_action( 'woocommerce_blocks_loaded', array( $this, 'register_blocks_support' ) );
 		add_action( 'wp_enqueue_scripts', array( $this, 'register_blocks_asset' ) );
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_frontend_assets' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_assets' ) );
@@ -128,6 +127,14 @@ class Manatee_Plugin {
 			MANATEE_BTC_PAYMENTS_URL . 'assets/css/frontend.css',
 			array(),
 			MANATEE_BTC_PAYMENTS_VERSION
+		);
+
+		wp_enqueue_script(
+			'manatee-bitcoin-payments-frontend',
+			MANATEE_BTC_PAYMENTS_URL . 'assets/js/frontend.js',
+			array(),
+			MANATEE_BTC_PAYMENTS_VERSION,
+			true
 		);
 	}
 

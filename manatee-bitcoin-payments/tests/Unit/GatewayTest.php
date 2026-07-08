@@ -5,6 +5,18 @@ use PHPUnit\Framework\TestCase;
 
 final class GatewayTest extends TestCase
 {
+	protected function setUp(): void
+	{
+		parent::setUp();
+
+		$GLOBALS['manatee_test_http_requests'] = [];
+		$GLOBALS['manatee_test_http_response'] = [
+			'status' => 200,
+			'body' => '{}',
+		];
+		$GLOBALS['manatee_test_options'] = [];
+	}
+
 	public function testPaymentPayloadUsesFiatAmountAndCurrency(): void
 	{
 		$GLOBALS['manatee_test_options']['woocommerce_manatee_bitcoin_settings'] = [
@@ -31,5 +43,96 @@ final class GatewayTest extends TestCase
 		self::assertSame(0, $payload['underpayment_tolerance_ppm']);
 		self::assertSame('woocommerce_order_42', $payload['reference']);
 		self::assertArrayNotHasKey('amount_sats', $payload);
+	}
+
+	public function testCancelledWooOrderCancelsPendingManateePayment(): void
+	{
+		$GLOBALS['manatee_test_options']['woocommerce_manatee_bitcoin_settings'] = [
+			'api_base_url' => 'https://api.example.test',
+			'api_key' => 'api-secret',
+		];
+		$GLOBALS['manatee_test_http_response'] = [
+			'status' => 200,
+			'body' => '{"id":"pay_123","status":"cancelled"}',
+		];
+
+		$gateway = new Manatee_Bitcoin_Gateway();
+		$order = new WC_Order(42, 'cancelled');
+		$order->update_meta_data(Manatee_Order_Meta::PAYMENT_INTENT_ID, 'pay_123');
+		$order->update_meta_data(Manatee_Order_Meta::PAYMENT_STATUS, 'pending');
+
+		$gateway->maybe_cancel_manatee_payment(42, $order);
+
+		self::assertCount(1, $GLOBALS['manatee_test_http_requests']);
+		self::assertSame('POST', $GLOBALS['manatee_test_http_requests'][0]['method']);
+		self::assertSame('https://api.example.test/v1/btc/payments/pay_123/cancel', $GLOBALS['manatee_test_http_requests'][0]['url']);
+		self::assertSame('Bearer api-secret', $GLOBALS['manatee_test_http_requests'][0]['args']['headers']['Authorization']);
+		self::assertSame('cancelled', $order->get_meta(Manatee_Order_Meta::PAYMENT_STATUS, true));
+		self::assertSame(['Manatee Bitcoin payment cancelled after WooCommerce order cancellation.'], $order->get_notes());
+		self::assertTrue($order->was_saved());
+	}
+
+	public function testCancelledWooOrderDoesNotCancelDetectedManateePayment(): void
+	{
+		$GLOBALS['manatee_test_options']['woocommerce_manatee_bitcoin_settings'] = [
+			'api_base_url' => 'https://api.example.test',
+			'api_key' => 'api-secret',
+		];
+
+		$gateway = new Manatee_Bitcoin_Gateway();
+		$order = new WC_Order(42, 'cancelled');
+		$order->update_meta_data(Manatee_Order_Meta::PAYMENT_INTENT_ID, 'pay_123');
+		$order->update_meta_data(Manatee_Order_Meta::PAYMENT_STATUS, 'detected');
+
+		$gateway->maybe_cancel_manatee_payment(42, $order);
+
+		self::assertSame([], $GLOBALS['manatee_test_http_requests']);
+		self::assertSame('detected', $order->get_meta(Manatee_Order_Meta::PAYMENT_STATUS, true));
+		self::assertSame(['WooCommerce order was cancelled, but the Manatee payment was already in progress. Manual review may be required.'], $order->get_notes());
+		self::assertSame('yes', $order->get_meta(Manatee_Order_Meta::CANCEL_REVIEW_NOTE_ADDED, true));
+		self::assertTrue($order->was_saved());
+	}
+
+	public function testCancelledWooOrderDoesNotAddDetectedManualReviewNoteTwice(): void
+	{
+		$GLOBALS['manatee_test_options']['woocommerce_manatee_bitcoin_settings'] = [
+			'api_base_url' => 'https://api.example.test',
+			'api_key' => 'api-secret',
+		];
+
+		$gateway = new Manatee_Bitcoin_Gateway();
+		$order = new WC_Order(42, 'cancelled');
+		$order->update_meta_data(Manatee_Order_Meta::PAYMENT_INTENT_ID, 'pay_123');
+		$order->update_meta_data(Manatee_Order_Meta::PAYMENT_STATUS, 'detected');
+
+		$gateway->maybe_cancel_manatee_payment(42, $order);
+		$gateway->maybe_cancel_manatee_payment(42, $order);
+
+		self::assertSame([], $GLOBALS['manatee_test_http_requests']);
+		self::assertSame(['WooCommerce order was cancelled, but the Manatee payment was already in progress. Manual review may be required.'], $order->get_notes());
+		self::assertSame('yes', $order->get_meta(Manatee_Order_Meta::CANCEL_REVIEW_NOTE_ADDED, true));
+	}
+
+	public function testAdminOrderDetailsRenderOnlyOncePerOrder(): void
+	{
+		$gateway = new Manatee_Bitcoin_Gateway();
+		$order = new WC_Order(77);
+		$order->update_meta_data(Manatee_Order_Meta::PAYMENT_INTENT_ID, 'pay_123');
+		$order->update_meta_data(Manatee_Order_Meta::BITCOIN_ADDRESS, 'bcrt1qexample');
+		$order->update_meta_data(Manatee_Order_Meta::PAYMENT_STATUS, 'pending');
+
+		ob_start();
+		try {
+			$gateway->render_admin_order_details($order);
+			$gateway->render_admin_order_details($order);
+			$html = (string) ob_get_clean();
+		} catch (Throwable $throwable) {
+			ob_end_clean();
+			throw $throwable;
+		}
+
+		self::assertSame(1, substr_count($html, 'Manatee Bitcoin Payment'));
+		self::assertStringContainsString('pay_123', $html);
+		self::assertStringContainsString('bcrt1qexample', $html);
 	}
 }

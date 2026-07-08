@@ -42,7 +42,8 @@ class WC_Order {
 		private bool $paid = false,
 		private string $total = '49.99',
 		private string $currency = 'EUR',
-		private string $orderKey = 'wc_order_key'
+		private string $orderKey = 'wc_order_key',
+		private string $paymentMethod = 'manatee_bitcoin'
 	) {
 	}
 
@@ -74,6 +75,11 @@ class WC_Order {
 	public function get_order_key(): string
 	{
 		return $this->orderKey;
+	}
+
+	public function get_payment_method(): string
+	{
+		return $this->paymentMethod;
 	}
 
 	public function has_status($status): bool
@@ -171,7 +177,7 @@ class WC_Payment_Gateway {
 }
 
 class WP_REST_Request {
-	public function __construct(private readonly string $body, private readonly array $headers = [])
+	public function __construct(private readonly string $body, private readonly array $headers = [], private readonly array $params = [])
 	{
 	}
 
@@ -190,6 +196,11 @@ class WP_REST_Request {
 		}
 
 		return '';
+	}
+
+	public function get_param(string $name)
+	{
+		return $this->params[$name] ?? null;
 	}
 }
 
@@ -269,6 +280,13 @@ if (!function_exists('esc_html')) {
 	function esc_html($value): string
 	{
 		return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+	}
+}
+
+if (!function_exists('esc_html__')) {
+	function esc_html__($text, $domain = 'default'): string
+	{
+		return esc_html($text);
 	}
 }
 
