@@ -86,7 +86,7 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 				'title'       => __( 'API Base URL', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
 				'type'        => 'text',
 				'description' => __( 'Base URL of the Manatee Bitcoin Payment API.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
-				'default'     => 'https://api.example.com',
+				'default'     => 'https://api.manatee-api.io',
 				'desc_tip'    => true,
 			),
 			'api_key'                => array(
@@ -554,7 +554,7 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 
 	private function get_api_client(): Manatee_API_Client {
 		return new Manatee_API_Client(
-			$this->get_option( 'api_base_url', 'https://api.example.com' ),
+			$this->get_option( 'api_base_url', 'https://api.manatee-api.io' ),
 			$this->get_option( 'api_key', '' ),
 			$this->manatee_logger
 		);

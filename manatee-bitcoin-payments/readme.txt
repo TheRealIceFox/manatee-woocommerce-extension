@@ -1,5 +1,5 @@
 === Manatee Bitcoin Payment Gateway for WooCommerce ===
-Contributors: manatee
+Contributors: manateeapi
 Tags: woocommerce, bitcoin, payment gateway, btc, crypto payments
 Requires at least: 6.5
 Tested up to: 7.0
@@ -137,6 +137,20 @@ When a customer selects Bitcoin, the plugin sends the WooCommerce fiat amount, c
 The WooCommerce order stores the Manatee payment ID, Bitcoin address, satoshi amount, fiat amount, currency, exchange rate, rate timestamp, pricing source, environment mode, payment status, transaction ID, confirmation count, and expiry timestamp.
 
 Webhook events are verified with the `X-Manatee-Signature`, `X-Manatee-Timestamp`, and `X-Manatee-Event-Id` headers before order mutation.
+
+== External services ==
+
+This plugin connects to the Manatee Bitcoin Payment API to create and verify non-custodial Bitcoin payments for WooCommerce orders.
+
+When a customer selects Bitcoin at checkout, the plugin sends the WooCommerce order amount, currency, webhook URL, required confirmation count, payment expiry window, underpayment tolerance, and an order reference to the configured Manatee API. The API returns a Bitcoin payment ID, receiving address, satoshi amount, exchange-rate metadata, expiry timestamp, and payment status.
+
+The plugin also sends read-only API requests when the merchant runs the connection test from the WooCommerce gateway settings screen. When a pending WooCommerce order is cancelled, the plugin may send a cancellation request for the related Manatee payment. Manatee sends signed webhook events back to the shop so the plugin can update the WooCommerce order status after payment detection or confirmation.
+
+This service is provided by Manatee.
+
+Terms of Service: https://manatee-api.io/terms
+
+Privacy Policy: https://manatee-api.io/privacy-policy
 
 == Changelog ==
 
