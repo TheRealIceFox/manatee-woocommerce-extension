@@ -148,8 +148,6 @@ The plugin also sends read-only API requests when the merchant runs the connecti
 
 This service is provided by Manatee.
 
-Terms of Service: https://manatee-api.io/terms
-
 Privacy Policy: https://manatee-api.io/privacy-policy
 
 == Changelog ==
