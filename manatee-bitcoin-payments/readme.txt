@@ -4,7 +4,7 @@ Tags: woocommerce, bitcoin, payment gateway, btc, crypto payments
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 8.1
-Stable tag: 0.1.0
+Stable tag: 0.1.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -116,7 +116,7 @@ If the Manatee payment is still pending, the plugin calls the Manatee cancellati
 
 = Does this support Lightning payments? =
 
-No. Version 0.1.0 focuses on on-chain Bitcoin payments.
+No. The plugin focuses on on-chain Bitcoin payments.
 
 = Does this plugin support WooCommerce HPOS? =
 
@@ -156,6 +156,13 @@ Privacy Policy: https://manatee-api.io/privacy-policy
 
 == Changelog ==
 
+= 0.1.1 =
+
+* Added structured handling for concurrent payment limit responses.
+* Added a clear customer-facing message when Bitcoin checkout capacity is reached.
+* Added detailed payment capacity information to WooCommerce order notes.
+* Added unit tests for API limit responses and checkout handling.
+
 = 0.1.0 =
 
 * Initial WordPress.org submission candidate.
@@ -170,6 +177,10 @@ Privacy Policy: https://manatee-api.io/privacy-policy
 * Added WooCommerce HPOS compatibility.
 
 == Upgrade Notice ==
+
+= 0.1.1 =
+
+Improves checkout recovery and feedback when the concurrent Bitcoin payment limit is reached.
 
 = 0.1.0 =
 
