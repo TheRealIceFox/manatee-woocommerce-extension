@@ -50,6 +50,7 @@ class Manatee_Plugin {
 			'class-manatee-logger.php',
 			'class-manatee-order-meta.php',
 			'class-manatee-qr-code.php',
+			'class-manatee-api-exception.php',
 			'class-manatee-api-client.php',
 			'class-manatee-gateway.php',
 			'class-manatee-webhook-controller.php',

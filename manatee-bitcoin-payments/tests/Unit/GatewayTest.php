@@ -15,6 +15,45 @@ final class GatewayTest extends TestCase
 			'body' => '{}',
 		];
 		$GLOBALS['manatee_test_options'] = [];
+		$GLOBALS['manatee_test_orders'] = [];
+		$GLOBALS['manatee_test_logs'] = [];
+		$GLOBALS['manatee_test_notices'] = [];
+	}
+
+	public function testProcessPaymentShowsCapacityNoticeForConcurrentPaymentLimit(): void
+	{
+		$GLOBALS['manatee_test_options']['woocommerce_manatee_bitcoin_settings'] = [
+			'api_base_url' => 'https://api.example.test',
+			'api_key' => 'api-secret',
+			'confirmations_required' => '2',
+			'payment_expiry_minutes' => '30',
+			'webhook_url_override' => '',
+		];
+		$GLOBALS['manatee_test_http_response'] = [
+			'status' => 402,
+			'body' => json_encode([
+				'error' => 'plan_limit_exceeded',
+				'limit' => 'active_webhooks',
+				'plan' => 'beta',
+				'current' => 3,
+				'allowed' => 3,
+			], JSON_THROW_ON_ERROR),
+		];
+		$order = new WC_Order(42, 'pending', false, '51.00', 'EUR', 'order-key');
+		$GLOBALS['manatee_test_orders'][42] = $order;
+
+		$result = (new Manatee_Bitcoin_Gateway())->process_payment(42);
+
+		self::assertSame(['result' => 'failure'], $result);
+		self::assertSame([
+			[
+				'message' => 'Bitcoin checkout is temporarily at capacity. Please try again shortly or choose another payment method.',
+				'type' => 'error',
+			],
+		], $GLOBALS['manatee_test_notices']);
+		self::assertCount(1, $order->get_notes());
+		self::assertStringContainsString('3 of 3 active', $order->get_notes()[0]);
+		self::assertStringContainsString('confirmed, expired, or cancelled payments release a slot', $order->get_notes()[0]);
 	}
 
 	public function testPaymentPayloadUsesFiatAmountAndCurrency(): void

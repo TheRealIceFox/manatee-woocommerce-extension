@@ -266,6 +266,10 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 				'redirect' => $this->get_return_url( $order ),
 			);
 		} catch ( RuntimeException $exception ) {
+			if ( $exception instanceof Manatee_API_Exception && $exception->is_active_webhook_limit() ) {
+				return $this->handle_concurrent_payment_limit( $order, $exception );
+			}
+
 			$this->manatee_logger->error(
 				'Could not create Manatee payment intent.',
 				array(
@@ -277,6 +281,44 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 			wc_add_notice( __( 'Bitcoin payment could not be started. Please choose another payment method or try again.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ), 'error' );
 			return array( 'result' => 'failure' );
 		}
+	}
+
+	/**
+	 * Report exhausted concurrent payment capacity to the customer and store owner.
+	 *
+	 * @param WC_Order              $order     WooCommerce order being processed.
+	 * @param Manatee_API_Exception $exception Structured plan-limit error.
+	 * @return array<string,string>
+	 */
+	private function handle_concurrent_payment_limit( WC_Order $order, Manatee_API_Exception $exception ): array {
+		$current = $exception->get_current();
+		$allowed = $exception->get_allowed();
+
+		$this->manatee_logger->error(
+			'Manatee concurrent payment limit reached.',
+			array(
+				'order_id'    => $order->get_id(),
+				'status_code' => $exception->get_status_code(),
+				'current'     => $current,
+				'allowed'     => $allowed,
+			)
+		);
+
+		if ( null !== $current && null !== $allowed ) {
+			$order->add_order_note(
+				sprintf(
+					/* translators: 1: current concurrent payments, 2: allowed concurrent payments. */
+					__( 'Manatee could not create the Bitcoin payment because the concurrent payment limit was reached (%1$d of %2$d active). Pending payments can be cancelled; confirmed, expired, or cancelled payments release a slot.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
+					$current,
+					$allowed
+				)
+			);
+		} else {
+			$order->add_order_note( __( 'Manatee could not create the Bitcoin payment because the concurrent payment limit was reached. Pending payments can be cancelled; confirmed, expired, or cancelled payments release a slot.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) );
+		}
+
+		wc_add_notice( __( 'Bitcoin checkout is temporarily at capacity. Please try again shortly or choose another payment method.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ), 'error' );
+		return array( 'result' => 'failure' );
 	}
 
 	/**

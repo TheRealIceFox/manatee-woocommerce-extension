@@ -17,6 +17,7 @@ $GLOBALS['manatee_test_options'] = [];
 $GLOBALS['manatee_test_orders'] = [];
 $GLOBALS['manatee_test_transients'] = [];
 $GLOBALS['manatee_test_stock_increases'] = [];
+$GLOBALS['manatee_test_notices'] = [];
 
 class WP_Error {
 	public function __construct(private readonly string $message)
@@ -384,6 +385,16 @@ if (!function_exists('wc_get_order')) {
 	}
 }
 
+if (!function_exists('wc_add_notice')) {
+	function wc_add_notice($message, $notice_type = 'success'): void
+	{
+		$GLOBALS['manatee_test_notices'][] = [
+			'message' => (string) $message,
+			'type' => (string) $notice_type,
+		];
+	}
+}
+
 if (!function_exists('wc_get_orders')) {
 	function wc_get_orders(array $args): array
 	{
@@ -422,6 +433,7 @@ if (!function_exists('wc_maybe_increase_stock_levels')) {
 }
 
 require_once __DIR__ . '/../includes/class-manatee-logger.php';
+require_once __DIR__ . '/../includes/class-manatee-api-exception.php';
 require_once __DIR__ . '/../includes/class-manatee-api-client.php';
 require_once __DIR__ . '/../includes/class-manatee-order-meta.php';
 require_once __DIR__ . '/../includes/class-manatee-qr-code.php';

@@ -90,6 +90,10 @@ No. Never enter a wallet seed or private key into this plugin.
 
 Yes. Configure Test mode with a testnet Manatee API key, then create a WooCommerce test order and verify that payment instructions and webhook updates work.
 
+= Why does checkout say that Bitcoin is temporarily at capacity? =
+
+Each payment with a webhook occupies one concurrent-payment slot while it is pending or detected. Beta accounts have three slots per API key. A slot is released when the payment is confirmed, expired, or cancelled. You can cancel an abandoned WooCommerce order while its Manatee payment is still pending, or wait for an unpaid payment to expire. Failed webhook delivery attempts do not consume additional slots.
+
 = How many confirmations are required? =
 
 You can configure the required confirmation count in the gateway settings. The plugin sends this value to Manatee when creating a payment.

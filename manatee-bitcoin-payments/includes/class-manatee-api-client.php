@@ -143,7 +143,15 @@ class Manatee_API_Client {
 					'body_preview'  => $this->get_redacted_body_preview( $body ),
 				)
 			);
-			throw new RuntimeException( 'Manatee API returned an unsuccessful status code.' );
+			$error_data = $this->decode_error_response( $body );
+			$exception  = new Manatee_API_Exception(
+				$status_code,
+				$this->get_error_string( $error_data, 'error' ),
+				$this->get_error_string( $error_data, 'limit' ),
+				$this->get_error_integer( $error_data, 'current' ),
+				$this->get_error_integer( $error_data, 'allowed' )
+			);
+			throw $exception;
 		}
 
 		$data = json_decode( $body, true );
@@ -160,6 +168,42 @@ class Manatee_API_Client {
 		}
 
 		return $data;
+	}
+
+	/**
+	 * Decode the controlled fields used by structured API errors.
+	 *
+	 * @param string $body Raw API response body.
+	 * @return array<string,mixed>
+	 */
+	private function decode_error_response( string $body ): array {
+		$data = json_decode( $body, true );
+
+		return is_array( $data ) && JSON_ERROR_NONE === json_last_error() ? $data : array();
+	}
+
+	/**
+	 * Read and sanitize a string field from an API error.
+	 *
+	 * @param array<string,mixed> $data Error response data.
+	 * @param string              $key  Error response field name.
+	 */
+	private function get_error_string( array $data, string $key ): string {
+		return isset( $data[ $key ] ) && is_string( $data[ $key ] )
+			? sanitize_key( $data[ $key ] )
+			: '';
+	}
+
+	/**
+	 * Read an integer field from an API error.
+	 *
+	 * @param array<string,mixed> $data Error response data.
+	 * @param string              $key  Error response field name.
+	 */
+	private function get_error_integer( array $data, string $key ): ?int {
+		return isset( $data[ $key ] ) && is_numeric( $data[ $key ] )
+			? (int) $data[ $key ]
+			: null;
 	}
 
 	private function get_redacted_body_preview( string $body ): string {

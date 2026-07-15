@@ -111,4 +111,33 @@ final class ApiClientTest extends TestCase
 		self::assertStringContainsString('Bearer ***', $context['body_preview']);
 		self::assertLessThanOrEqual(500, strlen($context['body_preview']));
 	}
+
+	public function testPlanLimitResponseThrowsStructuredException(): void
+	{
+		$GLOBALS['manatee_test_http_response'] = [
+			'status' => 402,
+			'body' => json_encode([
+				'error' => 'plan_limit_exceeded',
+				'limit' => 'active_webhooks',
+				'plan' => 'beta',
+				'current' => 3,
+				'allowed' => 3,
+				'message' => 'Server-provided detail is not exposed.',
+			], JSON_THROW_ON_ERROR),
+		];
+
+		try {
+			(new Manatee_API_Client('https://api.example.test', 'api-secret', new Manatee_Logger(true)))
+				->create_payment_intent(['amount_sats' => 10000], 'idem-42');
+			self::fail('Expected a structured API exception.');
+		} catch (Manatee_API_Exception $exception) {
+			self::assertSame(402, $exception->get_status_code());
+			self::assertSame('plan_limit_exceeded', $exception->get_error_code());
+			self::assertSame('active_webhooks', $exception->get_limit());
+			self::assertSame(3, $exception->get_current());
+			self::assertSame(3, $exception->get_allowed());
+			self::assertTrue($exception->is_active_webhook_limit());
+			self::assertStringNotContainsString('Server-provided detail', $exception->getMessage());
+		}
+	}
 }
