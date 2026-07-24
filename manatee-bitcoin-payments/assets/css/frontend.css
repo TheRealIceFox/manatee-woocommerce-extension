@@ -34,6 +34,10 @@
 	padding: 0.9rem 1rem;
 }
 
+.manatee-order-cancelled-notice[hidden] {
+	display: none;
+}
+
 .manatee-order-cancelled-notice strong {
 	font-size: 0.98rem;
 }
