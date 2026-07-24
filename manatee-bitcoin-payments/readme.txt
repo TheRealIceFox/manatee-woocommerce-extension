@@ -4,7 +4,7 @@ Tags: woocommerce, bitcoin, payment gateway, btc, crypto payments
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 8.1
-Stable tag: 0.1.1
+Stable tag: 0.1.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -156,6 +156,11 @@ Privacy Policy: https://manatee-api.io/privacy-policy
 
 == Changelog ==
 
+= 0.1.2 =
+
+* Added customer-facing guidance when a detected or confirmed Bitcoin payment belongs to a cancelled order.
+* Fixed the cancellation warning being visible before an order was cancelled.
+
 = 0.1.1 =
 
 * Added structured handling for concurrent payment limit responses.
@@ -177,6 +182,10 @@ Privacy Policy: https://manatee-api.io/privacy-policy
 * Added WooCommerce HPOS compatibility.
 
 == Upgrade Notice ==
+
+= 0.1.2 =
+
+Improves customer guidance for Bitcoin payments received after an order was cancelled.
 
 = 0.1.1 =
 

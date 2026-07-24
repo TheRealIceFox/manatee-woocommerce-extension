@@ -3,7 +3,7 @@
  * Plugin Name: Manatee Bitcoin Payment Gateway for WooCommerce
  * Plugin URI: https://manatee-api.io/woocommerce-bitcoin-payment-gateway
  * Description: Accept non-custodial Bitcoin payments in WooCommerce. Manatee verifies incoming Bitcoin transactions and updates your orders automatically.
- * Version: 0.1.1
+ * Version: 0.1.2
  * Requires at least: 6.5
  * Requires PHP: 8.1
  * Requires Plugins: woocommerce
@@ -20,7 +20,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'MANATEE_BTC_PAYMENTS_VERSION', '0.1.1' );
+define( 'MANATEE_BTC_PAYMENTS_VERSION', '0.1.2' );
 define( 'MANATEE_BTC_PAYMENTS_FILE', __FILE__ );
 define( 'MANATEE_BTC_PAYMENTS_PATH', plugin_dir_path( __FILE__ ) );
 define( 'MANATEE_BTC_PAYMENTS_URL', plugin_dir_url( __FILE__ ) );
