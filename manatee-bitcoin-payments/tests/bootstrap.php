@@ -291,6 +291,13 @@ if (!function_exists('esc_html__')) {
 	}
 }
 
+if (!function_exists('esc_attr__')) {
+	function esc_attr__($text, $domain = 'default'): string
+	{
+		return esc_html($text);
+	}
+}
+
 if (!function_exists('absint')) {
 	function absint($value): int
 	{

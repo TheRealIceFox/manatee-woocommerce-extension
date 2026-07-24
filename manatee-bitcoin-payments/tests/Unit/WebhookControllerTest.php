@@ -205,7 +205,23 @@ final class WebhookControllerTest extends TestCase
 			'status_label' => 'Payment seen, waiting for confirmations',
 			'confirmations' => 1,
 			'is_terminal' => false,
+			'order_cancelled_after_payment' => false,
 		], $response->get_data());
+	}
+
+	public function testOrderPaymentStatusFlagsCancelledOrderAfterDetectedPayment(): void
+	{
+		$order = $this->orderWithPaymentId('pay_123', 42, 'cancelled');
+		$order->update_meta_data(Manatee_Order_Meta::PAYMENT_STATUS, 'detected');
+		$GLOBALS['manatee_test_orders'][$order->get_id()] = $order;
+
+		$response = (new Manatee_Webhook_Controller())->order_payment_status(new WP_REST_Request('', [], [
+			'order_id' => '42',
+			'key' => $order->get_order_key(),
+		]));
+
+		self::assertSame(200, $response->get_status());
+		self::assertTrue($response->get_data()['order_cancelled_after_payment']);
 	}
 
 	public function testOrderPaymentStatusRejectsInvalidOrderKey(): void

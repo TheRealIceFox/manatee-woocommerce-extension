@@ -18,3 +18,15 @@ msgstr ""
 #. Description
 msgid "Accept non-custodial Bitcoin payments in WooCommerce. Manatee verifies incoming Bitcoin transactions and updates your orders automatically."
 msgstr ""
+
+#: includes/class-manatee-gateway.php
+msgid "Order cancelled after payment"
+msgstr ""
+
+#: includes/class-manatee-gateway.php
+msgid "Your Bitcoin payment was detected, but this order was cancelled. Do not send another payment. Please contact the store; the payment must be reviewed manually and the store will advise you about a possible refund."
+msgstr ""
+
+#: includes/class-manatee-gateway.php
+msgid "Your Bitcoin payment was confirmed, but this order was cancelled. Do not send another payment. The store must review this payment manually. Please contact the store about fulfilment or a possible refund."
+msgstr ""

@@ -66,6 +66,8 @@ class Manatee_Webhook_Controller {
 
 		$status        = sanitize_key( (string) $order->get_meta( Manatee_Order_Meta::PAYMENT_STATUS, true ) );
 		$confirmations = absint( $order->get_meta( Manatee_Order_Meta::CONFIRMATIONS, true ) );
+		$order_cancelled_after_payment = $order->has_status( 'cancelled' )
+			&& in_array( $status, array( 'detected', 'confirmed' ), true );
 
 		return new WP_REST_Response(
 			array(
@@ -73,6 +75,7 @@ class Manatee_Webhook_Controller {
 				'status_label'   => $this->status_label( $status ),
 				'confirmations'  => $confirmations,
 				'is_terminal'    => in_array( $status, array( 'confirmed', 'expired', 'cancelled', 'failed' ), true ),
+				'order_cancelled_after_payment' => $order_cancelled_after_payment,
 			),
 			200
 		);

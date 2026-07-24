@@ -9,9 +9,25 @@
 	function updateSection( section, data ) {
 		const label = section.querySelector( '[data-manatee-status-label]' );
 		const confirmations = section.querySelector( '[data-manatee-confirmations]' );
+		const cancelledNotice = section.querySelector( '[data-manatee-order-cancelled-notice]' );
+		const cancelledMessage = section.querySelector( '[data-manatee-order-cancelled-message]' );
 		const status = data.payment_status || 'pending';
+		const orderCancelledAfterPayment = data.order_cancelled_after_payment === true
+			|| ( section.dataset.orderCancelledAfterPayment === '1' && [ 'detected', 'confirmed' ].includes( status ) );
+		const message = status === 'confirmed'
+			? section.dataset.orderCancelledConfirmedText
+			: status === 'detected'
+				? section.dataset.orderCancelledDetectedText
+				: '';
 
 		section.dataset.paymentStatus = status;
+
+		if ( cancelledNotice && cancelledMessage ) {
+			cancelledNotice.hidden = ! orderCancelledAfterPayment || ! message;
+			if ( orderCancelledAfterPayment && message ) {
+				cancelledMessage.textContent = message;
+			}
+		}
 
 		if ( label && data.status_label ) {
 			label.textContent = data.status_label;
@@ -35,6 +51,14 @@
 		const orderKey = section.dataset.orderKey;
 		const interval = Number.parseInt( section.dataset.pollInterval, 10 ) || 5000;
 		let attempts = 0;
+
+		if ( section.dataset.orderCancelledAfterPayment === '1' ) {
+			updateSection( section, {
+				payment_status: section.dataset.initialPaymentStatus || 'pending',
+				confirmations: section.dataset.initialConfirmations || null,
+				order_cancelled_after_payment: true,
+			} );
+		}
 
 		if ( ! statusUrl || ! orderId || ! orderKey || ! window.fetch ) {
 			return;

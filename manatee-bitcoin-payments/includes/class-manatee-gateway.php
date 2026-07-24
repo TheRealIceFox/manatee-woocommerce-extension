@@ -399,6 +399,8 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 		$payment_id     = (string) $order->get_meta( Manatee_Order_Meta::PAYMENT_INTENT_ID, true );
 		$payment_status = (string) $order->get_meta( Manatee_Order_Meta::PAYMENT_STATUS, true );
 		$confirmations  = (string) $order->get_meta( Manatee_Order_Meta::CONFIRMATIONS, true );
+		$order_cancelled_after_payment = $order->has_status( 'cancelled' )
+			&& in_array( $payment_status, array( 'detected', 'confirmed' ), true );
 
 		if ( '' === $address || '' === $amount_sats ) {
 			return;
@@ -414,16 +416,26 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 		$qr_data_uri  = Manatee_QR_Code::svg_data_uri( $bitcoin_uri );
 
 		printf(
-			'<section class="manatee-bitcoin-instructions" data-manatee-payment-status data-status-url="%1$s" data-order-id="%2$d" data-order-key="%3$s" data-poll-interval="5000">',
+			'<section class="manatee-bitcoin-instructions" data-manatee-payment-status data-status-url="%1$s" data-order-id="%2$d" data-order-key="%3$s" data-poll-interval="5000" data-initial-payment-status="%7$s" data-initial-confirmations="%8$s" data-order-cancelled-after-payment="%4$s" data-order-cancelled-detected-text="%5$s" data-order-cancelled-confirmed-text="%6$s">',
 			esc_url( rest_url( 'manatee/v1/order-payment-status' ) ),
 			absint( $order->get_id() ),
-			esc_attr( $order->get_order_key() )
+			esc_attr( $order->get_order_key() ),
+			$order_cancelled_after_payment ? '1' : '0',
+			esc_attr__( 'Your Bitcoin payment was detected, but this order was cancelled. Do not send another payment. Please contact the store; the payment must be reviewed manually and the store will advise you about a possible refund.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
+			esc_attr__( 'Your Bitcoin payment was confirmed, but this order was cancelled. Do not send another payment. The store must review this payment manually. Please contact the store about fulfilment or a possible refund.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
+			esc_attr( $payment_status ),
+			esc_attr( $confirmations )
 		);
 		echo '<div class="manatee-payment-card">';
 		echo '<div class="manatee-payment-summary">';
 		echo '<p class="manatee-payment-eyebrow">' . esc_html__( 'Bitcoin payment', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) . '</p>';
 		echo '<h2>' . esc_html__( 'Send Bitcoin to complete your order', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) . '</h2>';
 		echo '<p>' . esc_html__( 'Send the exact amount below. This page checks for verified payment updates automatically.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) . '</p>';
+
+		echo '<div class="manatee-order-cancelled-notice" data-manatee-order-cancelled-notice role="alert" hidden>';
+		echo '<strong>' . esc_html__( 'Order cancelled after payment', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) . '</strong>';
+		echo '<span data-manatee-order-cancelled-message></span>';
+		echo '</div>';
 
 		echo '<dl class="manatee-payment-details">';
 		$this->render_detail_row( __( 'Amount', 'manatee-bitcoin-payment-gateway-for-woocommerce' ), number_format_i18n( absint( $amount_sats ) ) . ' sats' );
