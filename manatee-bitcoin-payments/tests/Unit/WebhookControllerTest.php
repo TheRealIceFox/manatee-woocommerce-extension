@@ -78,6 +78,103 @@ final class WebhookControllerTest extends TestCase
 		self::assertSame('', $order->get_meta(Manatee_Order_Meta::PAYMENT_STATUS, true));
 	}
 
+	public function testBchWebhookUpdatesMatchingBchOrder(): void
+	{
+		$order = $this->orderWithPaymentId('pay_bch_123');
+		$order->update_meta_data(Manatee_Order_Meta::PAYMENT_ASSET, 'bch');
+		$order->update_meta_data(Manatee_Order_Meta::PAYMENT_NETWORK, 'testnet');
+		$GLOBALS['manatee_test_orders'][$order->get_id()] = $order;
+
+		$response = (new Manatee_Webhook_Controller())->handle($this->signedRequest(
+			[
+				'type' => 'payment.detected',
+				'data' => [
+					'payment_id' => 'pay_bch_123',
+					'order_id' => $order->get_id(),
+					'asset' => 'bch',
+					'network' => 'testnet',
+					'txid' => 'bch_tx_123',
+				],
+			],
+			'webhook-secret',
+			'evt_bch_detected'
+		));
+
+		self::assertSame(200, $response->get_status());
+		self::assertSame('detected', $order->get_meta(Manatee_Order_Meta::PAYMENT_STATUS, true));
+		self::assertSame(['Bitcoin Cash payment detected. TXID: bch_tx_123'], $order->get_notes());
+	}
+
+	public function testWebhookCannotCrossAssetBoundary(): void
+	{
+		$order = $this->orderWithPaymentId('pay_123');
+		$order->update_meta_data(Manatee_Order_Meta::PAYMENT_ASSET, 'btc');
+		$order->update_meta_data(Manatee_Order_Meta::PAYMENT_NETWORK, 'testnet');
+		$GLOBALS['manatee_test_orders'][$order->get_id()] = $order;
+
+		$response = (new Manatee_Webhook_Controller())->handle($this->signedRequest(
+			[
+				'type' => 'payment.detected',
+				'data' => [
+					'payment_id' => 'pay_123',
+					'order_id' => $order->get_id(),
+					'asset' => 'bch',
+					'network' => 'testnet',
+				],
+			],
+			'webhook-secret',
+			'evt_wrong_asset'
+		));
+
+		self::assertSame(409, $response->get_status());
+		self::assertSame('', $order->get_meta(Manatee_Order_Meta::PAYMENT_STATUS, true));
+		self::assertSame([], $GLOBALS['manatee_test_transients']);
+	}
+
+	public function testBchWebhookRequiresAssetField(): void
+	{
+		$order = $this->orderWithPaymentId('pay_bch_123');
+		$order->update_meta_data(Manatee_Order_Meta::PAYMENT_ASSET, 'bch');
+		$GLOBALS['manatee_test_orders'][$order->get_id()] = $order;
+
+		$response = (new Manatee_Webhook_Controller())->handle($this->signedRequest(
+			[
+				'type' => 'payment.detected',
+				'data' => ['payment_id' => 'pay_bch_123', 'order_id' => $order->get_id()],
+			],
+			'webhook-secret',
+			'evt_bch_missing_asset'
+		));
+
+		self::assertSame(400, $response->get_status());
+		self::assertSame('', $order->get_meta(Manatee_Order_Meta::PAYMENT_STATUS, true));
+	}
+
+	public function testWebhookCannotCrossNetworkBoundary(): void
+	{
+		$order = $this->orderWithPaymentId('pay_bch_123');
+		$order->update_meta_data(Manatee_Order_Meta::PAYMENT_ASSET, 'bch');
+		$order->update_meta_data(Manatee_Order_Meta::PAYMENT_NETWORK, 'testnet');
+		$GLOBALS['manatee_test_orders'][$order->get_id()] = $order;
+
+		$response = (new Manatee_Webhook_Controller())->handle($this->signedRequest(
+			[
+				'type' => 'payment.confirmed',
+				'data' => [
+					'payment_id' => 'pay_bch_123',
+					'order_id' => $order->get_id(),
+					'asset' => 'bch',
+					'network' => 'mainnet',
+				],
+			],
+			'webhook-secret',
+			'evt_wrong_network'
+		));
+
+		self::assertSame(409, $response->get_status());
+		self::assertFalse($order->was_payment_completed());
+	}
+
 	public function testDuplicateEventDoesNotCreateSecondNoteOrStatusChange(): void
 	{
 		$order = $this->orderWithPaymentId('pay_123');
@@ -94,6 +191,23 @@ final class WebhookControllerTest extends TestCase
 
 		self::assertSame(200, $controller->handle($request)->get_status());
 		self::assertSame(200, $controller->handle($request)->get_status());
+
+		self::assertCount(1, $order->get_notes());
+		self::assertSame(['on-hold'], $order->get_status_updates());
+	}
+
+	public function testRepeatedStateWithDifferentEventIdDoesNotCreateDuplicateNote(): void
+	{
+		$order = $this->orderWithPaymentId('pay_123');
+		$GLOBALS['manatee_test_orders'][$order->get_id()] = $order;
+		$controller = new Manatee_Webhook_Controller();
+		$payload = [
+			'type' => 'payment.detected',
+			'data' => ['payment_id' => 'pay_123', 'order_id' => 1, 'txid' => 'abc'],
+		];
+
+		self::assertSame(200, $controller->handle($this->signedRequest($payload, 'webhook-secret', 'evt_detected_1'))->get_status());
+		self::assertSame(200, $controller->handle($this->signedRequest($payload, 'webhook-secret', 'evt_detected_2'))->get_status());
 
 		self::assertCount(1, $order->get_notes());
 		self::assertSame(['on-hold'], $order->get_status_updates());
@@ -135,6 +249,87 @@ final class WebhookControllerTest extends TestCase
 		self::assertSame(401, $response->get_status());
 		self::assertSame('', $order->get_meta(Manatee_Order_Meta::PAYMENT_STATUS, true));
 		self::assertSame([], $order->get_notes());
+	}
+
+	public function testInvalidTimestampedSignatureCannotDowngradeToValidLegacySignature(): void
+	{
+		$payload = [
+			'type' => 'payment.detected',
+			'data' => ['payment_id' => 'pay_123', 'order_id' => 1],
+		];
+		$body = json_encode($payload, JSON_THROW_ON_ERROR);
+		$timestamp = (string) (time() - 10 * MINUTE_IN_SECONDS);
+		$request = new WP_REST_Request($body, [
+			'x-manatee-event-id' => 'evt_no_downgrade',
+			'x-manatee-event-type' => 'payment.detected',
+			'x-manatee-timestamp' => $timestamp,
+			'x-manatee-signature' => 'sha256=' . hash_hmac('sha256', $timestamp . '.' . $body, 'webhook-secret'),
+			'x-signature' => 'sha256=' . hash_hmac('sha256', $body, 'webhook-secret'),
+		]);
+
+		$response = (new Manatee_Webhook_Controller())->handle($request);
+
+		self::assertSame(401, $response->get_status());
+		self::assertSame([], $GLOBALS['manatee_test_transients']);
+	}
+
+	public function testScopedWebhookRequiresNetworkField(): void
+	{
+		$order = $this->orderWithPaymentId('pay_bch_123');
+		$order->update_meta_data(Manatee_Order_Meta::PAYMENT_ASSET, 'bch');
+		$order->update_meta_data(Manatee_Order_Meta::PAYMENT_NETWORK, 'testnet');
+		$GLOBALS['manatee_test_orders'][$order->get_id()] = $order;
+
+		$response = (new Manatee_Webhook_Controller())->handle($this->signedRequest(
+			[
+				'type' => 'payment.detected',
+				'data' => ['payment_id' => 'pay_bch_123', 'order_id' => 1, 'asset' => 'bch'],
+			],
+			'webhook-secret',
+			'evt_missing_network'
+		));
+
+		self::assertSame(400, $response->get_status());
+		self::assertSame('', $order->get_meta(Manatee_Order_Meta::PAYMENT_STATUS, true));
+	}
+
+	public function testWebhookRejectsConflictingHeaderAndBodyEventTypes(): void
+	{
+		$payload = [
+			'type' => 'payment.detected',
+			'data' => ['payment_id' => 'pay_123', 'order_id' => 1],
+		];
+		$body = json_encode($payload, JSON_THROW_ON_ERROR);
+		$timestamp = (string) time();
+		$request = new WP_REST_Request($body, [
+			'x-manatee-event-id' => 'evt_type_mismatch',
+			'x-manatee-event-type' => 'payment.confirmed',
+			'x-manatee-timestamp' => $timestamp,
+			'x-manatee-signature' => 'sha256=' . hash_hmac('sha256', $timestamp . '.' . $body, 'webhook-secret'),
+		]);
+
+		$response = (new Manatee_Webhook_Controller())->handle($request);
+
+		self::assertSame(400, $response->get_status());
+		self::assertSame([], $GLOBALS['manatee_test_transients']);
+	}
+
+	public function testWebhookRejectsStatusThatConflictsWithEventType(): void
+	{
+		$order = $this->orderWithPaymentId('pay_123');
+		$GLOBALS['manatee_test_orders'][$order->get_id()] = $order;
+
+		$response = (new Manatee_Webhook_Controller())->handle($this->signedRequest(
+			[
+				'type' => 'payment.detected',
+				'data' => ['payment_id' => 'pay_123', 'order_id' => 1, 'status' => 'confirmed'],
+			],
+			'webhook-secret',
+			'evt_status_mismatch'
+		));
+
+		self::assertSame(400, $response->get_status());
+		self::assertSame('', $order->get_meta(Manatee_Order_Meta::PAYMENT_STATUS, true));
 	}
 
 	public function testPaidOrderIgnoresLateExpiredEventWithoutMetaNoteOrStatusMutation(): void
@@ -187,6 +382,33 @@ final class WebhookControllerTest extends TestCase
 		);
 	}
 
+	public function testLateDetectedEventCannotRollBackConfirmedCancelledPayment(): void
+	{
+		$order = $this->orderWithPaymentId('pay_123', 1, 'cancelled');
+		$order->update_meta_data(Manatee_Order_Meta::PAYMENT_STATUS, 'confirmed');
+		$order->update_meta_data(Manatee_Order_Meta::CONFIRMATIONS, 3);
+		$GLOBALS['manatee_test_orders'][$order->get_id()] = $order;
+
+		$response = (new Manatee_Webhook_Controller())->handle($this->signedRequest(
+			[
+				'type' => 'payment.detected',
+				'data' => [
+					'payment_id' => 'pay_123',
+					'order_id' => 1,
+					'txid' => 'tx_123',
+					'confirmations' => 0,
+				],
+			],
+			'webhook-secret',
+			'evt_late_detected'
+		));
+
+		self::assertSame(200, $response->get_status());
+		self::assertSame('confirmed', $order->get_meta(Manatee_Order_Meta::PAYMENT_STATUS, true));
+		self::assertSame(3, $order->get_meta(Manatee_Order_Meta::CONFIRMATIONS, true));
+		self::assertSame([], $order->get_notes());
+	}
+
 	public function testOrderPaymentStatusReturnsCurrentMetaForValidOrderKey(): void
 	{
 		$order = $this->orderWithPaymentId('pay_123', 42);
@@ -204,6 +426,7 @@ final class WebhookControllerTest extends TestCase
 			'payment_status' => 'detected',
 			'status_label' => 'Payment seen, waiting for confirmations',
 			'confirmations' => 1,
+			'confirmation_label' => '1 confirmation',
 			'is_terminal' => false,
 			'order_cancelled_after_payment' => false,
 		], $response->get_data());

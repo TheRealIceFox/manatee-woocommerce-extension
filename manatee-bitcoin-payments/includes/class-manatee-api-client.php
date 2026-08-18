@@ -13,18 +13,19 @@ class Manatee_API_Client {
 	private Manatee_Logger $logger;
 
 	public function __construct( string $api_base_url, string $api_key, Manatee_Logger $logger ) {
-		$this->api_base_url = untrailingslashit( esc_url_raw( $api_base_url ) );
+		$this->api_base_url = $this->normalize_api_base_url( $api_base_url );
 		$this->api_key      = trim( $api_key );
 		$this->logger       = $logger;
 	}
 
 	/**
-	 * Create a Bitcoin payment.
+	 * Create an on-chain payment.
 	 *
 	 * @throws RuntimeException When the request fails.
 	 */
-	public function create_payment_intent( array $payload, string $idempotency_key ): array {
-		$endpoint_path = '/v1/btc/payments';
+	public function create_payment_intent( array $payload, string $idempotency_key, string $asset = Manatee_Assets::BTC ): array {
+		$asset         = $this->require_supported_asset( $asset );
+		$endpoint_path = Manatee_Assets::payments_path( $asset );
 		$response = wp_remote_post(
 			$this->build_url( $endpoint_path ),
 			array(
@@ -40,20 +41,49 @@ class Manatee_API_Client {
 
 		$data = $this->handle_response( $response, 'create_payment', $endpoint_path );
 
-		if ( empty( $data['id'] ) || empty( $data['address'] ) || empty( $data['amount_sats'] ) ) {
+		if (
+			! isset( $data['id'], $data['address'], $data['amount_sats'] )
+			|| ! is_string( $data['id'] )
+			|| '' === trim( $data['id'] )
+			|| ! is_string( $data['address'] )
+			|| '' === trim( $data['address'] )
+			|| ! $this->is_positive_integer( $data['amount_sats'] )
+		) {
 			throw new RuntimeException( 'Manatee API response did not include a payment id, address, or amount.' );
+		}
+
+		if ( isset( $data['asset'] ) && ! is_string( $data['asset'] ) ) {
+			throw new RuntimeException( 'Manatee API response included an invalid asset.' );
+		}
+		$response_asset = isset( $data['asset'] ) ? sanitize_key( $data['asset'] ) : '';
+		if ( '' !== $response_asset && $asset !== $response_asset ) {
+			throw new RuntimeException( 'Manatee API response asset did not match the requested asset.' );
+		}
+		if ( Manatee_Assets::BCH === $asset && '' === $response_asset ) {
+			throw new RuntimeException( 'Manatee BCH API response did not include an asset.' );
+		}
+
+		if ( isset( $data['network'] ) && ! is_string( $data['network'] ) ) {
+			throw new RuntimeException( 'Manatee API response included an invalid network.' );
+		}
+		$response_network = isset( $data['network'] ) ? sanitize_key( $data['network'] ) : '';
+		if ( Manatee_Assets::BCH === $asset && '' === $response_network ) {
+			throw new RuntimeException( 'Manatee BCH API response did not include a network.' );
+		}
+		if ( '' !== $response_network && ! in_array( $response_network, array( 'mainnet', 'testnet', 'regtest' ), true ) ) {
+			throw new RuntimeException( 'Manatee API response included an unsupported network.' );
 		}
 
 		return $data;
 	}
 
 	/**
-	 * Retrieve a Bitcoin payment.
+	 * Retrieve an on-chain payment.
 	 *
 	 * @throws RuntimeException When the request fails.
 	 */
-	public function get_payment_intent( string $payment_intent_id ): array {
-		$endpoint_path = '/v1/btc/payments/' . rawurlencode( $payment_intent_id );
+	public function get_payment_intent( string $payment_intent_id, string $asset = Manatee_Assets::BTC ): array {
+		$endpoint_path = Manatee_Assets::payments_path( $this->require_supported_asset( $asset ) ) . '/' . rawurlencode( $payment_intent_id );
 		$response = wp_remote_get(
 			$this->build_url( $endpoint_path ),
 			array(
@@ -68,12 +98,12 @@ class Manatee_API_Client {
 	}
 
 	/**
-	 * Cancel a pending Bitcoin payment.
+	 * Cancel a pending on-chain payment.
 	 *
 	 * @throws RuntimeException When the request fails.
 	 */
-	public function cancel_payment_intent( string $payment_intent_id ): array {
-		$endpoint_path = '/v1/btc/payments/' . rawurlencode( $payment_intent_id ) . '/cancel';
+	public function cancel_payment_intent( string $payment_intent_id, string $asset = Manatee_Assets::BTC ): array {
+		$endpoint_path = Manatee_Assets::payments_path( $this->require_supported_asset( $asset ) ) . '/' . rawurlencode( $payment_intent_id ) . '/cancel';
 		$response      = wp_remote_post(
 			$this->build_url( $endpoint_path ),
 			array(
@@ -95,6 +125,15 @@ class Manatee_API_Client {
 	 * @throws RuntimeException When the request fails.
 	 */
 	public function test_connection(): array {
+		return $this->get_usage();
+	}
+
+	/**
+	 * Retrieve current account usage and plan limits.
+	 *
+	 * @throws RuntimeException When the request fails.
+	 */
+	public function get_usage(): array {
 		$endpoint_path = '/v1/usage';
 		$response      = wp_remote_get(
 			$this->build_url( $endpoint_path ),
@@ -106,7 +145,58 @@ class Manatee_API_Client {
 			)
 		);
 
-		return $this->handle_response( $response, 'test_connection', $endpoint_path );
+		return $this->handle_response( $response, 'get_usage', $endpoint_path );
+	}
+
+	private function require_supported_asset( string $asset ): string {
+		$asset = sanitize_key( $asset );
+		if ( ! Manatee_Assets::is_supported( $asset ) ) {
+			throw new InvalidArgumentException( 'Unsupported Manatee payment asset.' );
+		}
+
+		return $asset;
+	}
+
+	/**
+	 * Check that a decoded API value represents a positive integer.
+	 *
+	 * @param mixed $value Decoded JSON value.
+	 */
+	private function is_positive_integer( $value ): bool {
+		if ( is_int( $value ) ) {
+			return $value > 0;
+		}
+
+		return is_string( $value )
+			&& 1 === preg_match( '/^[1-9][0-9]*$/', $value );
+	}
+
+	/**
+	 * Accept only absolute HTTP(S) API base URLs without credentials, query, or fragment.
+	 *
+	 * @param string $api_base_url Configured API base URL.
+	 */
+	private function normalize_api_base_url( string $api_base_url ): string {
+		$api_base_url = untrailingslashit( esc_url_raw( trim( $api_base_url ) ) );
+		$parts        = wp_parse_url( $api_base_url );
+
+		if ( ! is_array( $parts ) ) {
+			return '';
+		}
+
+		$scheme = strtolower( (string) ( $parts['scheme'] ?? '' ) );
+		$host   = (string) ( $parts['host'] ?? '' );
+		if ( ! in_array( $scheme, array( 'http', 'https' ), true ) || '' === $host ) {
+			return '';
+		}
+
+		foreach ( array( 'user', 'pass', 'query', 'fragment' ) as $disallowed_part ) {
+			if ( isset( $parts[ $disallowed_part ] ) ) {
+				return '';
+			}
+		}
+
+		return $api_base_url;
 	}
 
 	private function build_url( string $path ): string {

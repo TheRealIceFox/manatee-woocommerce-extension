@@ -1,8 +1,8 @@
 {
   "name": "manatee-bitcoin-payments",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "private": true,
-  "description": "WooCommerce Blocks preparation for Manatee Bitcoin Payments.",
+  "description": "WooCommerce Blocks integration for Manatee BTC and BCH payments.",
   "scripts": {
     "build": "echo \"No build step configured yet. assets/js/blocks.js is loaded directly.\"",
     "start": "echo \"No watcher configured yet. Add @wordpress/scripts when Blocks support is expanded.\""

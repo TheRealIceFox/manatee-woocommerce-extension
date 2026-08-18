@@ -22,6 +22,24 @@ final class OrderMetaTest extends TestCase
 		self::assertSame(85000, $order->get_meta(Manatee_Order_Meta::AMOUNT_SATS, true));
 		self::assertSame('pending', $order->get_meta(Manatee_Order_Meta::PAYMENT_STATUS, true));
 		self::assertSame('2026-06-17T12:00:00Z', $order->get_meta(Manatee_Order_Meta::EXPIRES_AT, true));
+		self::assertSame('btc', $order->get_meta(Manatee_Order_Meta::PAYMENT_ASSET, true));
+	}
+
+	public function testBchAssetAndNetworkArePersisted(): void
+	{
+		$order = new WC_Order();
+
+		Manatee_Order_Meta::set_payment_intent($order, [
+			'id' => 'pay_bch_123',
+			'asset' => 'bch',
+			'network' => 'testnet',
+			'address' => 'bchtest:qexample',
+			'amount_sats' => 25000,
+		], 'bch');
+
+		self::assertSame('bch', Manatee_Order_Meta::get_asset($order));
+		self::assertSame('testnet', $order->get_meta(Manatee_Order_Meta::PAYMENT_NETWORK, true));
+		self::assertSame('bchtest:qexample', $order->get_meta(Manatee_Order_Meta::PAYMENT_ADDRESS, true));
 	}
 
 	public function testCheckoutContextIsPersistedToWooOrderMeta(): void

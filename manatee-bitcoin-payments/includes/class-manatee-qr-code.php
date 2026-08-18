@@ -1,6 +1,6 @@
 <?php
 /**
- * Minimal local QR code SVG generator for Bitcoin payment URIs.
+ * Minimal local QR code SVG generator for on-chain payment URIs.
  *
  * @package Manatee_Bitcoin_Payments
  */

@@ -6,6 +6,27 @@
 		return count === 1 ? '1 confirmation' : count + ' confirmations';
 	}
 
+	function localizeTime( timeElement ) {
+		const timestamp = Date.parse( timeElement.dateTime );
+
+		if ( Number.isNaN( timestamp ) || ! window.Intl || ! window.Intl.DateTimeFormat ) {
+			return;
+		}
+
+		try {
+			timeElement.textContent = new window.Intl.DateTimeFormat( undefined, {
+				year: 'numeric',
+				month: 'long',
+				day: 'numeric',
+				hour: '2-digit',
+				minute: '2-digit',
+				hourCycle: 'h23',
+			} ).format( new Date( timestamp ) );
+		} catch {
+			// Keep the server-rendered store-local time when browser formatting is unavailable.
+		}
+	}
+
 	function updateSection( section, data ) {
 		const label = section.querySelector( '[data-manatee-status-label]' );
 		const confirmations = section.querySelector( '[data-manatee-confirmations]' );
@@ -33,11 +54,11 @@
 			label.textContent = data.status_label;
 		}
 
-		if ( confirmations ) {
+		if ( confirmations && Object.prototype.hasOwnProperty.call( data, 'confirmations' ) ) {
 			const confirmationCount = Number.parseInt( data.confirmations, 10 ) || 0;
 			if ( confirmationCount > 0 ) {
 				confirmations.hidden = false;
-				confirmations.textContent = confirmationText( confirmationCount );
+				confirmations.textContent = data.confirmation_label || confirmationText( confirmationCount );
 			} else {
 				confirmations.hidden = true;
 				confirmations.textContent = '';
@@ -50,17 +71,17 @@
 		const orderId = section.dataset.orderId;
 		const orderKey = section.dataset.orderKey;
 		const interval = Number.parseInt( section.dataset.pollInterval, 10 ) || 5000;
+		const initialStatus = section.dataset.initialPaymentStatus || 'pending';
 		let attempts = 0;
 
 		if ( section.dataset.orderCancelledAfterPayment === '1' ) {
 			updateSection( section, {
-				payment_status: section.dataset.initialPaymentStatus || 'pending',
-				confirmations: section.dataset.initialConfirmations || null,
+				payment_status: initialStatus,
 				order_cancelled_after_payment: true,
 			} );
 		}
 
-		if ( ! statusUrl || ! orderId || ! orderKey || ! window.fetch ) {
+		if ( terminalStatuses.includes( initialStatus ) || ! statusUrl || ! orderId || ! orderKey || ! window.fetch ) {
 			return;
 		}
 
@@ -102,5 +123,6 @@
 		window.setTimeout( poll, interval );
 	}
 
+	document.querySelectorAll( '[data-manatee-local-time]' ).forEach( localizeTime );
 	document.querySelectorAll( '[data-manatee-payment-status]' ).forEach( startPolling );
 }() );

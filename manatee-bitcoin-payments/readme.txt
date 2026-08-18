@@ -1,47 +1,48 @@
-=== Manatee Bitcoin Payment Gateway for WooCommerce ===
+=== Manatee Bitcoin and Bitcoin Cash Gateway for WooCommerce ===
 Contributors: manateeapi
-Tags: woocommerce, bitcoin, payment gateway, btc, crypto payments
+Tags: woocommerce, bitcoin, bitcoin cash, payment gateway, crypto
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 8.1
-Stable tag: 0.1.2
+Stable tag: 0.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Accept non-custodial Bitcoin payments in WooCommerce. Manatee verifies incoming Bitcoin transactions and updates your orders automatically.
+Accept non-custodial Bitcoin and Bitcoin Cash payments through one clear WooCommerce crypto checkout option.
 
 == Description ==
 
-Manatee Bitcoin Payment Gateway for WooCommerce adds a Bitcoin payment method to WooCommerce checkout. It creates Bitcoin payment requests through the Manatee Bitcoin Payment API, shows customers a Bitcoin address, amount, wallet URI, and local QR code, then updates WooCommerce orders from signed webhook events.
+Manatee adds one "Pay with crypto" method to WooCommerce checkout. Within it, customers can choose Bitcoin (BTC) or Bitcoin Cash (BCH). The plugin creates an asset-scoped payment, shows the returned address, amount, wallet URI, and local QR code, then updates the order from signed webhook events.
 
-Manatee is non-custodial. The plugin does not hold customer funds, does not ask for wallet seeds or private keys, and does not run Bitcoin node logic inside WordPress. It connects WooCommerce orders with Manatee payment verification so your shop can detect incoming Bitcoin transactions and move orders through your configured order statuses.
+Manatee is non-custodial. The plugin does not hold customer funds, request wallet seeds or private keys, or run blockchain node logic inside WordPress. BCH availability depends on the asset scopes enabled by Manatee for the selected API key network; BCH is introduced through a staged testnet-first rollout.
 
-The plugin is built for merchants and developers who want to accept on-chain Bitcoin payments in WooCommerce while keeping checkout, order metadata, and webhook handling inside WordPress.
+The plugin is built for merchants and developers who want to accept supported on-chain crypto payments while keeping checkout, order metadata, and webhook handling inside WordPress.
 
 == Features ==
 
-* WooCommerce payment gateway for on-chain Bitcoin payments.
+* One WooCommerce crypto payment method with a clear BTC/BCH selector.
 * Non-custodial flow: no wallet seed, private key, or hosted wallet custody is required by the plugin.
 * Test and live environment mode setting.
-* API key, webhook secret, confirmation count, and payment expiry settings.
-* Read-only API connection test from the WooCommerce gateway settings screen.
-* Customer payment screen with Bitcoin address, satoshi amount, wallet URI, local QR code, expiry, and automatic status polling.
+* Shared network API key and webhook secret with separate BTC and BCH confirmation settings.
+* Cached plan allowance and active webhook monitor overview at the top of settings.
+* Read-only API connection and usage refresh from the gateway settings screen.
+* Asset-specific customer payment screen with address, satoshi amount, wallet URI, local QR code, expiry, and automatic status polling.
 * Classic checkout and WooCommerce Checkout Blocks support.
 * Signed webhook verification with timestamp and event ID handling.
 * Automatic WooCommerce order updates after Manatee payment events.
 * Pending Manatee payments are cancelled when the WooCommerce order is cancelled.
-* Order metadata for payment ID, Bitcoin address, satoshi amount, fiat amount, currency, exchange rate, rate timestamp, pricing source, environment mode, transaction ID, confirmations, status, and expiry.
+* Order metadata for asset, network, payment ID, address, satoshi amount, pricing data, environment, transaction ID, confirmations, status, and expiry.
 * WooCommerce logging with secret redaction.
 * WooCommerce HPOS compatibility.
 
 == How it works ==
 
-1. A customer selects Bitcoin during WooCommerce checkout.
+1. A customer selects "Pay with crypto" and chooses BTC or BCH.
 2. The plugin sends the WooCommerce order total to Manatee as `fiat_amount` and `fiat_currency`.
-3. The plugin creates a Manatee Bitcoin payment through the configured API base URL and API key.
-4. The customer sees the returned Bitcoin address, amount, wallet link, QR code, expiry, and current status on the order received page.
-5. Manatee monitors the Bitcoin payment lifecycle and sends signed webhook events to the shop.
-6. The plugin verifies the webhook signature, timestamp, event ID, payment ID, and order mapping before mutating the WooCommerce order.
+3. The plugin calls the matching `/v1/btc/payments` or `/v1/bch/payments` route.
+4. The customer sees asset-specific payment instructions on the order received page.
+5. Manatee monitors the payment lifecycle and sends signed webhook events to the shop.
+6. The plugin verifies signature, timestamp, event ID, payment ID, asset, network, and order mapping before mutation.
 7. WooCommerce order status and Manatee payment metadata are updated automatically.
 8. If a pending WooCommerce order is cancelled, the plugin asks Manatee to cancel the pending payment. Payments already detected on-chain are left for manual review.
 9. The order received page polls the shop for verified status updates using the WooCommerce order key.
@@ -52,27 +53,28 @@ The plugin is built for merchants and developers who want to accept on-chain Bit
 2. Activate the plugin in WordPress.
 3. Make sure WooCommerce is installed and active.
 4. Go to WooCommerce > Settings > Payments.
-5. Enable "Bitcoin via Manatee".
+5. Enable "Crypto via Manatee".
 
 == Setup ==
 
-Before accepting payments, configure the gateway in WooCommerce > Settings > Payments > Bitcoin via Manatee:
+Before accepting payments, configure the gateway in WooCommerce > Settings > Payments > Crypto via Manatee:
 
 * Environment Mode: choose Test or Live.
 * API Base URL: use `https://api.manatee-api.io` unless Manatee support tells you otherwise.
 * API Key: enter the Manatee API key for the selected environment.
+* Bitcoin / Bitcoin Cash: choose which configured assets customers may use.
 * Webhook Secret: enter the secret used to verify Manatee webhook signatures.
 * Webhook URL Override: leave empty unless Manatee cannot reach the automatically generated WordPress REST endpoint.
-* Confirmations Required: choose how many Bitcoin confirmations are required before an order is treated as paid.
+* BTC / BCH Confirmations Required: configure the confirmation target for each asset.
 * Payment Expiry Minutes: define how long new payment requests remain payable.
 * Order Status When Detected: choose the status used when a transaction is seen but not fully confirmed.
 * Order Status When Confirmed: choose the fallback status used after confirmation if WooCommerce cannot complete the payment automatically.
 
-After saving the API Base URL and API Key, use "Test API connection". The test sends a read-only `GET /v1/usage` request and reports whether WooCommerce can reach Manatee with the configured key.
+After saving the API Base URL and API Key, the settings header shows remaining monthly confirmed mainnet payments and active webhook monitors by network. "Refresh and test connection" sends a read-only `GET /v1/usage` request.
 
 == Test mode ==
 
-Use Test mode with a testnet Manatee API key before going live. Test mode lets you verify checkout, payment instructions, webhook delivery, order metadata, and order status mapping without using mainnet Bitcoin payments.
+Use Test mode with a testnet Manatee API key before going live. BCH must only be enabled when the BCH scope and receive configuration are available for that network.
 
 When switching to Live mode, use a mainnet Manatee API key, review the webhook secret, confirm that the webhook URL is reachable from the public internet, and test a low-value payment before opening the payment method to customers.
 
@@ -80,7 +82,7 @@ When switching to Live mode, use a mainnet Manatee API key, review the webhook s
 
 = Does Manatee hold customer funds? =
 
-No. The plugin is built for a non-custodial Bitcoin payment flow. It does not hold funds and does not ask for wallet seeds or private keys.
+No. The plugin is built for non-custodial BTC and BCH payment flows. It does not hold funds or ask for wallet seeds or private keys.
 
 = Do I need to share my wallet seed or private key? =
 
@@ -90,13 +92,13 @@ No. Never enter a wallet seed or private key into this plugin.
 
 Yes. Configure Test mode with a testnet Manatee API key, then create a WooCommerce test order and verify that payment instructions and webhook updates work.
 
-= Why does checkout say that Bitcoin is temporarily at capacity? =
+= Why does checkout say that crypto payments are temporarily at capacity? =
 
-Each payment with a webhook occupies one concurrent-payment slot while it is pending or detected. Beta accounts have three slots per API key. A slot is released when the payment is confirmed, expired, or cancelled. You can cancel an abandoned WooCommerce order while its Manatee payment is still pending, or wait for an unpaid payment to expire. Failed webhook delivery attempts do not consume additional slots.
+Each payment with a webhook occupies one concurrent-payment slot while it is pending or detected. BTC and BCH on the same network API key share this capacity. A slot is released when the payment is confirmed, expired, or cancelled. Failed webhook delivery attempts do not consume additional slots.
 
 = How many confirmations are required? =
 
-You can configure the required confirmation count in the gateway settings. The plugin sends this value to Manatee when creating a payment.
+You can configure separate BTC and BCH confirmation counts. The plugin sends the selected asset's value when creating a payment.
 
 = What happens when a transaction is first detected? =
 
@@ -112,11 +114,11 @@ The plugin handles signed terminal events and can move the order to the configur
 
 = What happens if I cancel a WooCommerce order? =
 
-If the Manatee payment is still pending, the plugin calls the Manatee cancellation endpoint and stores the cancelled status on the order. If a Bitcoin transaction was already detected or confirmed, the plugin does not automatically cancel the payment and adds an order note for manual review.
+If the payment is still pending, the plugin calls the matching asset cancellation endpoint. Detected or confirmed on-chain payments are not automatically cancelled and require manual review.
 
 = Does this support Lightning payments? =
 
-No. The plugin focuses on on-chain Bitcoin payments.
+No. The plugin focuses on supported on-chain BTC and BCH payments.
 
 = Does this plugin support WooCommerce HPOS? =
 
@@ -124,37 +126,46 @@ Yes. The plugin declares WooCommerce custom order tables compatibility and uses 
 
 = Does this plugin support Checkout Blocks? =
 
-Yes. The plugin registers the Manatee Bitcoin payment method for both classic checkout and WooCommerce Checkout Blocks.
+Yes. The shared crypto method and BTC/BCH selector work in classic checkout and WooCommerce Checkout Blocks.
 
 == Screenshots ==
 
-1. Gateway settings with environment mode, API credentials, webhook secret, confirmation settings, expiry, and connection test.
-2. WooCommerce checkout showing Bitcoin via Manatee as a payment method.
-3. Customer payment screen with Bitcoin address, satoshi amount, wallet URI button, local QR code, expiry, and status.
+1. Gateway settings with usage, environment, API credentials, assets, webhook secret, confirmations, and expiry.
+2. WooCommerce checkout showing the shared crypto method and asset selector.
+3. Customer payment screen with asset-specific address, amount, wallet URI, QR code, expiry, and status.
 4. WooCommerce order details showing Manatee payment metadata.
 5. WooCommerce logs and status feedback for Manatee API and webhook events.
 
 == Privacy / Data Sent to Manatee API ==
 
-When a customer selects Bitcoin, the plugin sends the WooCommerce fiat amount, currency, webhook URL, required confirmation count, expiry window, underpayment tolerance, and a WooCommerce order reference to the configured Manatee API.
+When a customer selects BTC or BCH, the plugin sends the WooCommerce fiat amount, currency, webhook URL, required confirmation count, expiry window, underpayment tolerance, and order reference to the corresponding Manatee API route.
 
-The WooCommerce order stores the Manatee payment ID, Bitcoin address, satoshi amount, fiat amount, currency, exchange rate, rate timestamp, pricing source, environment mode, payment status, transaction ID, confirmation count, and expiry timestamp.
+The WooCommerce order stores asset, network, Manatee payment ID, payment address, satoshi amount, pricing metadata, environment mode, status, transaction ID, confirmations, and expiry.
 
 Webhook events are verified with the `X-Manatee-Signature`, `X-Manatee-Timestamp`, and `X-Manatee-Event-Id` headers before order mutation.
 
 == External services ==
 
-This plugin connects to the Manatee Bitcoin Payment API to create and verify non-custodial Bitcoin payments for WooCommerce orders.
+This plugin connects to the Manatee Payment API to create and verify non-custodial BTC and BCH payments for WooCommerce orders.
 
-When a customer selects Bitcoin at checkout, the plugin sends the WooCommerce order amount, currency, webhook URL, required confirmation count, payment expiry window, underpayment tolerance, and an order reference to the configured Manatee API. The API returns a Bitcoin payment ID, receiving address, satoshi amount, exchange-rate metadata, expiry timestamp, and payment status.
+When a customer chooses an asset, the plugin sends the order amount, currency, webhook URL, required confirmations, expiry, tolerance, and reference to the asset-specific API route. The API returns asset, network, payment ID, address, satoshi amount, exchange-rate metadata, expiry, and status.
 
-The plugin also sends read-only API requests when the merchant runs the connection test from the WooCommerce gateway settings screen. When a pending WooCommerce order is cancelled, the plugin may send a cancellation request for the related Manatee payment. Manatee sends signed webhook events back to the shop so the plugin can update the WooCommerce order status after payment detection or confirmation.
+The settings screen sends a briefly cached read-only usage request, and the merchant can refresh it with the connection-test action. When a pending order is cancelled, the plugin may send an asset-scoped cancellation request. Manatee sends signed webhook events back to update the order after detection or confirmation.
 
 This service is provided by Manatee.
 
 Privacy Policy: https://manatee-api.io/privacy-policy
 
 == Changelog ==
+
+= 0.2.0 =
+
+* Added Bitcoin Cash payment creation, instructions, cancellation, and webhook handling.
+* Grouped BTC and BCH under one customer-facing crypto payment method.
+* Added BTC/BCH selection to classic checkout and Checkout Blocks.
+* Added asset and network isolation for stored orders and signed webhook events.
+* Added a cached settings overview for monthly plan usage and active webhook monitors.
+* Added separate BTC and BCH confirmation settings.
 
 = 0.1.2 =
 
@@ -182,6 +193,10 @@ Privacy Policy: https://manatee-api.io/privacy-policy
 * Added WooCommerce HPOS compatibility.
 
 == Upgrade Notice ==
+
+= 0.2.0 =
+
+Adds optional Bitcoin Cash support and a shared crypto checkout. Enable BCH only after configuring a BCH receive wallet for the selected network in Manatee.
 
 = 0.1.2 =
 

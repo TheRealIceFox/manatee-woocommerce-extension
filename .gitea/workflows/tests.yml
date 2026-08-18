@@ -36,11 +36,16 @@ jobs:
       - name: Install Composer dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
 
+      - name: Audit Composer dependencies
+        run: composer audit --locked
+
       - name: PHP lint
         run: composer lint
 
       - name: JavaScript syntax check
-        run: node --check assets/js/blocks.js
+        run: |
+          node --check assets/js/blocks.js
+          node --check assets/js/frontend.js
 
       - name: PHPUnit
         run: composer test

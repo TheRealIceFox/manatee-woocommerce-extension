@@ -18,6 +18,11 @@ final class GatewayTest extends TestCase
 		$GLOBALS['manatee_test_orders'] = [];
 		$GLOBALS['manatee_test_logs'] = [];
 		$GLOBALS['manatee_test_notices'] = [];
+		$GLOBALS['manatee_test_transients'] = [];
+		$GLOBALS['manatee_test_stock_reductions'] = [];
+		$GLOBALS['manatee_test_cart_emptied'] = false;
+		$GLOBALS['manatee_test_timezone'] = new DateTimeZone('UTC');
+		$_POST = [];
 	}
 
 	public function testProcessPaymentShowsCapacityNoticeForConcurrentPaymentLimit(): void
@@ -47,13 +52,221 @@ final class GatewayTest extends TestCase
 		self::assertSame(['result' => 'failure'], $result);
 		self::assertSame([
 			[
-				'message' => 'Bitcoin checkout is temporarily at capacity. Please try again shortly or choose another payment method.',
+				'message' => 'Crypto checkout is temporarily at capacity. Please try again shortly or choose another payment method.',
 				'type' => 'error',
 			],
 		], $GLOBALS['manatee_test_notices']);
 		self::assertCount(1, $order->get_notes());
 		self::assertStringContainsString('3 of 3 active', $order->get_notes()[0]);
 		self::assertStringContainsString('confirmed, expired, or cancelled payments release a slot', $order->get_notes()[0]);
+	}
+
+	public function testCheckoutGroupsBitcoinAndBitcoinCashUnderOneGateway(): void
+	{
+		$GLOBALS['manatee_test_options']['woocommerce_manatee_bitcoin_settings'] = [
+			'enable_btc' => 'yes',
+			'enable_bch' => 'yes',
+		];
+		$gateway = new Manatee_Bitcoin_Gateway();
+
+		ob_start();
+		$gateway->payment_fields();
+		$html = (string) ob_get_clean();
+
+		self::assertSame('Pay with crypto', $gateway->title);
+		self::assertStringContainsString('Choose a cryptocurrency', $html);
+		self::assertStringContainsString('Bitcoin', $html);
+		self::assertStringContainsString('Bitcoin Cash', $html);
+		self::assertSame(1, substr_count($html, 'name="manatee_asset" value="btc"'));
+		self::assertSame(1, substr_count($html, 'name="manatee_asset" value="bch"'));
+	}
+
+	public function testLegacyBitcoinCheckoutCopyBecomesAssetNeutralWhenBchIsEnabled(): void
+	{
+		$GLOBALS['manatee_test_options']['woocommerce_manatee_bitcoin_settings'] = [
+			'enable_btc' => 'yes',
+			'enable_bch' => 'yes',
+			'title' => 'Bitcoin',
+			'description' => 'Pay securely with Bitcoin.',
+		];
+
+		$gateway = new Manatee_Bitcoin_Gateway();
+
+		self::assertSame('Pay with crypto', $gateway->title);
+		self::assertSame('Choose Bitcoin or Bitcoin Cash.', $gateway->description);
+	}
+
+	public function testLegacyBitcoinCheckoutCopyIsPreservedForBtcOnlyStore(): void
+	{
+		$GLOBALS['manatee_test_options']['woocommerce_manatee_bitcoin_settings'] = [
+			'enable_btc' => 'yes',
+			'enable_bch' => 'no',
+			'title' => 'Bitcoin',
+			'description' => 'Pay securely with Bitcoin.',
+		];
+
+		$gateway = new Manatee_Bitcoin_Gateway();
+
+		self::assertSame('Bitcoin', $gateway->title);
+		self::assertSame('Pay securely with Bitcoin.', $gateway->description);
+	}
+
+	public function testBchPayloadUsesAssetSpecificConfirmations(): void
+	{
+		$GLOBALS['manatee_test_options']['woocommerce_manatee_bitcoin_settings'] = [
+			'bch_confirmations_required' => '4',
+			'payment_expiry_minutes' => '30',
+		];
+		$gateway = new Manatee_Bitcoin_Gateway();
+		$method = new ReflectionMethod(Manatee_Bitcoin_Gateway::class, 'build_payment_payload');
+		$method->setAccessible(true);
+
+		$payload = $method->invoke($gateway, new WC_Order(), 'bch');
+
+		self::assertSame(4, $payload['required_confirmations']);
+	}
+
+	public function testUsageOverviewShowsRemainingQuotaAndActiveWebhooksFromCache(): void
+	{
+		$GLOBALS['manatee_test_options']['woocommerce_manatee_bitcoin_settings'] = [
+			'api_base_url' => 'https://api.example.test',
+			'api_key' => 'api-secret',
+		];
+		$GLOBALS['manatee_test_http_response'] = [
+			'status' => 200,
+			'body' => json_encode([
+				'plan' => 'beta',
+				'plan_usage' => ['payments_confirmed' => 7],
+				'limits' => [
+					'payments_confirmed_monthly' => 25,
+					'max_active_webhooks' => 3,
+				],
+				'networks' => ['mainnet' => [], 'testnet' => []],
+				'active_payments_with_webhook' => ['mainnet' => 2, 'testnet' => 1],
+			], JSON_THROW_ON_ERROR),
+		];
+		$gateway = new Manatee_Bitcoin_Gateway();
+		$field = ['description' => 'Cached briefly.'];
+
+		$html = $gateway->generate_manatee_usage_overview_html('usage_overview', $field);
+		$gateway->generate_manatee_usage_overview_html('usage_overview', $field);
+
+		self::assertStringContainsString('Mainnet confirmed payments remaining', $html);
+		self::assertStringContainsString('<strong>18</strong>', $html);
+		self::assertStringContainsString('<strong>2 / 3</strong>', $html);
+		self::assertStringContainsString('<strong>1 / 3</strong>', $html);
+		self::assertCount(1, $GLOBALS['manatee_test_http_requests']);
+	}
+
+	public function testProcessPaymentCreatesBchPaymentAndStoresScope(): void
+	{
+		$GLOBALS['manatee_test_options']['woocommerce_manatee_bitcoin_settings'] = [
+			'api_base_url' => 'https://api.example.test',
+			'api_key' => 'api-secret',
+			'enable_btc' => 'yes',
+			'enable_bch' => 'yes',
+			'bch_confirmations_required' => '3',
+		];
+		$GLOBALS['manatee_test_http_response'] = [
+			'status' => 200,
+			'body' => json_encode([
+				'id' => 'pay_bch_123',
+				'asset' => 'bch',
+				'network' => 'testnet',
+				'address' => 'bchtest:qexample',
+				'amount_sats' => 125000,
+				'status' => 'pending',
+			], JSON_THROW_ON_ERROR),
+		];
+		$_POST['manatee_asset'] = 'bch';
+		$order = new WC_Order(42, 'pending', false, '51.00', 'EUR', 'order-key');
+		$GLOBALS['manatee_test_orders'][42] = $order;
+
+		$result = (new Manatee_Bitcoin_Gateway())->process_payment(42);
+
+		self::assertSame('success', $result['result']);
+		self::assertSame('https://api.example.test/v1/bch/payments', $GLOBALS['manatee_test_http_requests'][0]['url']);
+		self::assertSame(
+			'manatee_wc_order_42_bch_' . substr(hash('sha256', 'order-key'), 0, 32),
+			$GLOBALS['manatee_test_http_requests'][0]['args']['headers']['Idempotency-Key']
+		);
+		self::assertStringNotContainsString('order-key', $GLOBALS['manatee_test_http_requests'][0]['args']['headers']['Idempotency-Key']);
+		self::assertSame('bch', $order->get_meta(Manatee_Order_Meta::PAYMENT_ASSET, true));
+		self::assertSame('testnet', $order->get_meta(Manatee_Order_Meta::PAYMENT_NETWORK, true));
+		self::assertSame([42], $GLOBALS['manatee_test_stock_reductions']);
+		self::assertTrue($GLOBALS['manatee_test_cart_emptied']);
+	}
+
+	public function testPaymentInstructionsShowSatoshisAndBchAmount(): void
+	{
+		$order = new WC_Order(84, 'pending');
+		$order->update_meta_data(Manatee_Order_Meta::PAYMENT_ADDRESS, 'bchreg:qexample');
+		$order->update_meta_data(Manatee_Order_Meta::AMOUNT_SATS, 125000);
+		$order->update_meta_data(Manatee_Order_Meta::PAYMENT_ASSET, 'bch');
+		$order->update_meta_data(Manatee_Order_Meta::PAYMENT_STATUS, 'pending');
+		$GLOBALS['manatee_test_orders'][84] = $order;
+
+		$method = new ReflectionMethod(Manatee_Bitcoin_Gateway::class, 'render_payment_instructions');
+		$method->setAccessible(true);
+
+		ob_start();
+		try {
+			$method->invoke(new Manatee_Bitcoin_Gateway(), 84);
+			$html = (string) ob_get_clean();
+		} catch (Throwable $throwable) {
+			ob_end_clean();
+			throw $throwable;
+		}
+
+		self::assertStringContainsString('125,000 sats (0.00125000 BCH)', $html);
+	}
+
+	public function testPaymentInstructionsLocalizeExpiryInStoreTimezone(): void
+	{
+		$GLOBALS['manatee_test_options']['date_format'] = 'd.m.Y';
+		$GLOBALS['manatee_test_options']['time_format'] = 'g:i a';
+		$GLOBALS['manatee_test_timezone'] = new DateTimeZone('Europe/Berlin');
+
+		$order = new WC_Order(85, 'pending');
+		$order->update_meta_data(Manatee_Order_Meta::PAYMENT_ADDRESS, 'bchreg:qexample');
+		$order->update_meta_data(Manatee_Order_Meta::AMOUNT_SATS, 125000);
+		$order->update_meta_data(Manatee_Order_Meta::PAYMENT_ASSET, 'bch');
+		$order->update_meta_data(Manatee_Order_Meta::PAYMENT_STATUS, 'pending');
+		$order->update_meta_data(Manatee_Order_Meta::EXPIRES_AT, '2026-08-18T12:00:00Z');
+		$GLOBALS['manatee_test_orders'][85] = $order;
+
+		$method = new ReflectionMethod(Manatee_Bitcoin_Gateway::class, 'render_payment_instructions');
+		$method->setAccessible(true);
+
+		ob_start();
+		try {
+			$method->invoke(new Manatee_Bitcoin_Gateway(), 85);
+			$html = (string) ob_get_clean();
+		} catch (Throwable $throwable) {
+			ob_end_clean();
+			throw $throwable;
+		}
+
+		self::assertStringContainsString(
+			'<time datetime="2026-08-18T12:00:00Z" data-manatee-local-time>18.08.2026 14:00</time>',
+			$html
+		);
+	}
+
+	public function testProcessPaymentRejectsDisabledSubmittedAsset(): void
+	{
+		$GLOBALS['manatee_test_options']['woocommerce_manatee_bitcoin_settings'] = [
+			'enable_btc' => 'yes',
+			'enable_bch' => 'no',
+		];
+		$_POST['manatee_asset'] = 'bch';
+		$GLOBALS['manatee_test_orders'][42] = new WC_Order(42);
+
+		$result = (new Manatee_Bitcoin_Gateway())->process_payment(42);
+
+		self::assertSame(['result' => 'failure'], $result);
+		self::assertSame([], $GLOBALS['manatee_test_http_requests']);
+		self::assertSame('Please choose an available cryptocurrency.', $GLOBALS['manatee_test_notices'][0]['message']);
 	}
 
 	public function testPaymentPayloadUsesFiatAmountAndCurrency(): void
@@ -111,6 +324,27 @@ final class GatewayTest extends TestCase
 		self::assertTrue($order->was_saved());
 	}
 
+	public function testCancelledWooOrderUsesStoredBchScope(): void
+	{
+		$GLOBALS['manatee_test_options']['woocommerce_manatee_bitcoin_settings'] = [
+			'api_base_url' => 'https://api.example.test',
+			'api_key' => 'api-secret',
+		];
+		$GLOBALS['manatee_test_http_response'] = [
+			'status' => 200,
+			'body' => '{"id":"pay_bch_123","asset":"bch","status":"cancelled"}',
+		];
+		$order = new WC_Order(43, 'cancelled');
+		$order->update_meta_data(Manatee_Order_Meta::PAYMENT_INTENT_ID, 'pay_bch_123');
+		$order->update_meta_data(Manatee_Order_Meta::PAYMENT_STATUS, 'pending');
+		$order->update_meta_data(Manatee_Order_Meta::PAYMENT_ASSET, 'bch');
+
+		(new Manatee_Bitcoin_Gateway())->maybe_cancel_manatee_payment(43, $order);
+
+		self::assertSame('https://api.example.test/v1/bch/payments/pay_bch_123/cancel', $GLOBALS['manatee_test_http_requests'][0]['url']);
+		self::assertSame(['Manatee Bitcoin Cash payment cancelled after WooCommerce order cancellation.'], $order->get_notes());
+	}
+
 	public function testCancelledWooOrderDoesNotCancelDetectedManateePayment(): void
 	{
 		$GLOBALS['manatee_test_options']['woocommerce_manatee_bitcoin_settings'] = [
@@ -130,6 +364,24 @@ final class GatewayTest extends TestCase
 		self::assertSame(['WooCommerce order was cancelled, but the Manatee payment was already in progress. Manual review may be required.'], $order->get_notes());
 		self::assertSame('yes', $order->get_meta(Manatee_Order_Meta::CANCEL_REVIEW_NOTE_ADDED, true));
 		self::assertTrue($order->was_saved());
+	}
+
+	public function testCancelledWooOrderIgnoresAlreadyExpiredManateePayment(): void
+	{
+		$GLOBALS['manatee_test_options']['woocommerce_manatee_bitcoin_settings'] = [
+			'api_base_url' => 'https://api.example.test',
+			'api_key' => 'api-secret',
+		];
+
+		$order = new WC_Order(42, 'cancelled');
+		$order->update_meta_data(Manatee_Order_Meta::PAYMENT_INTENT_ID, 'pay_123');
+		$order->update_meta_data(Manatee_Order_Meta::PAYMENT_STATUS, 'expired');
+
+		(new Manatee_Bitcoin_Gateway())->maybe_cancel_manatee_payment(42, $order);
+
+		self::assertSame([], $GLOBALS['manatee_test_http_requests']);
+		self::assertSame([], $order->get_notes());
+		self::assertFalse($order->was_saved());
 	}
 
 	public function testCancelledWooOrderDoesNotAddDetectedManualReviewNoteTwice(): void
@@ -170,7 +422,7 @@ final class GatewayTest extends TestCase
 			throw $throwable;
 		}
 
-		self::assertSame(1, substr_count($html, 'Manatee Bitcoin Payment'));
+		self::assertSame(1, substr_count($html, 'Manatee Crypto Payment'));
 		self::assertStringContainsString('pay_123', $html);
 		self::assertStringContainsString('bcrt1qexample', $html);
 	}

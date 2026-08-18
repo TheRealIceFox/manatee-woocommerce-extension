@@ -61,6 +61,72 @@ final class ApiClientTest extends TestCase
 		self::assertSame('https://api.example.test/v1/btc/payments/pay_123', $GLOBALS['manatee_test_http_requests'][0]['url']);
 	}
 
+	public function testBchPaymentOperationsUseBchRoutes(): void
+	{
+		$GLOBALS['manatee_test_http_response']['body'] = json_encode([
+			'id' => 'pay_bch_123',
+			'asset' => 'bch',
+			'network' => 'testnet',
+			'address' => 'bchtest:qexample',
+			'amount_sats' => 85000,
+		], JSON_THROW_ON_ERROR);
+		$client = new Manatee_API_Client('https://api.example.test', 'api-secret', new Manatee_Logger(true));
+
+		$client->create_payment_intent(['fiat_amount' => '51.00', 'fiat_currency' => 'EUR'], 'idem-bch', 'bch');
+		$client->get_payment_intent('pay_bch_123', 'bch');
+		$client->cancel_payment_intent('pay_bch_123', 'bch');
+
+		self::assertSame('https://api.example.test/v1/bch/payments', $GLOBALS['manatee_test_http_requests'][0]['url']);
+		self::assertSame('https://api.example.test/v1/bch/payments/pay_bch_123', $GLOBALS['manatee_test_http_requests'][1]['url']);
+		self::assertSame('https://api.example.test/v1/bch/payments/pay_bch_123/cancel', $GLOBALS['manatee_test_http_requests'][2]['url']);
+	}
+
+	public function testBchCreateRejectsResponseWithoutAssetScope(): void
+	{
+		$this->expectException(RuntimeException::class);
+		$this->expectExceptionMessage('did not include an asset');
+
+		(new Manatee_API_Client('https://api.example.test', 'api-secret', new Manatee_Logger(true)))
+			->create_payment_intent(['amount_sats' => 10000], 'idem-bch', 'bch');
+	}
+
+	public function testBchCreateRejectsResponseWithoutNetworkScope(): void
+	{
+		$GLOBALS['manatee_test_http_response']['body'] = json_encode([
+			'id' => 'pay_bch_123',
+			'asset' => 'bch',
+			'address' => 'bchtest:qexample',
+			'amount_sats' => 85000,
+		], JSON_THROW_ON_ERROR);
+
+		$this->expectException(RuntimeException::class);
+		$this->expectExceptionMessage('did not include a network');
+
+		(new Manatee_API_Client('https://api.example.test', 'api-secret', new Manatee_Logger(true)))
+			->create_payment_intent(['amount_sats' => 10000], 'idem-bch', 'bch');
+	}
+
+	public function testRequestsRejectNonHttpApiBaseUrlBeforeTransport(): void
+	{
+		$this->expectException(RuntimeException::class);
+		$this->expectExceptionMessage('base URL is empty');
+
+		try {
+			(new Manatee_API_Client('ftp://api.example.test', 'api-secret', new Manatee_Logger(true)))
+				->get_usage();
+		} finally {
+			self::assertSame([], $GLOBALS['manatee_test_http_requests']);
+		}
+	}
+
+	public function testPaymentOperationsRejectUnsupportedAsset(): void
+	{
+		$this->expectException(InvalidArgumentException::class);
+
+		(new Manatee_API_Client('https://api.example.test', 'api-secret', new Manatee_Logger(true)))
+			->get_payment_intent('pay_123', 'xmr');
+	}
+
 	public function testConnectionUsesUsageEndpoint(): void
 	{
 		$GLOBALS['manatee_test_http_response'] = [
@@ -82,6 +148,20 @@ final class ApiClientTest extends TestCase
 		$GLOBALS['manatee_test_http_response'] = [
 			'status' => 200,
 			'body' => '{"id":"pay_123"}',
+		];
+
+		$this->expectException(RuntimeException::class);
+		$this->expectExceptionMessage('payment id, address, or amount');
+
+		(new Manatee_API_Client('https://api.example.test', 'api-secret', new Manatee_Logger(true)))
+			->create_payment_intent(['amount_sats' => 10000], 'idem-42');
+	}
+
+	public function testCreatePaymentRejectsNegativeAmountFromApi(): void
+	{
+		$GLOBALS['manatee_test_http_response'] = [
+			'status' => 200,
+			'body' => '{"id":"pay_123","address":"tb1qexample","amount_sats":-85000}',
 		];
 
 		$this->expectException(RuntimeException::class);

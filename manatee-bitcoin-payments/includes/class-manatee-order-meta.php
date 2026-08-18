@@ -10,7 +10,10 @@ defined( 'ABSPATH' ) || exit;
 class Manatee_Order_Meta {
 	public const PAYMENT_INTENT_ID = '_manatee_payment_intent_id';
 	public const BITCOIN_ADDRESS   = '_manatee_bitcoin_address';
+	public const PAYMENT_ADDRESS   = self::BITCOIN_ADDRESS;
 	public const AMOUNT_SATS       = '_manatee_amount_sats';
+	public const PAYMENT_ASSET     = '_manatee_payment_asset';
+	public const PAYMENT_NETWORK   = '_manatee_payment_network';
 	public const PAYMENT_STATUS    = '_manatee_payment_status';
 	public const EXPIRES_AT        = '_manatee_expires_at';
 	public const TXID              = '_manatee_txid';
@@ -29,7 +32,7 @@ class Manatee_Order_Meta {
 		return (string) $order->get_meta( self::PAYMENT_INTENT_ID, true );
 	}
 
-	public static function set_payment_intent( WC_Order $order, array $intent ): void {
+	public static function set_payment_intent( WC_Order $order, array $intent, string $requested_asset = Manatee_Assets::BTC ): void {
 		if ( isset( $intent['id'] ) ) {
 			$order->update_meta_data( self::PAYMENT_INTENT_ID, sanitize_text_field( (string) $intent['id'] ) );
 		}
@@ -44,6 +47,13 @@ class Manatee_Order_Meta {
 			$order->update_meta_data( self::AMOUNT_SATS, absint( $intent['amount_sats'] ) );
 		}
 
+		$asset = isset( $intent['asset'] ) ? (string) $intent['asset'] : $requested_asset;
+		$order->update_meta_data( self::PAYMENT_ASSET, Manatee_Assets::normalize( $asset, Manatee_Assets::normalize( $requested_asset ) ) );
+
+		if ( isset( $intent['network'] ) ) {
+			$order->update_meta_data( self::PAYMENT_NETWORK, sanitize_key( (string) $intent['network'] ) );
+		}
+
 		if ( isset( $intent['status'] ) ) {
 			self::set_status( $order, (string) $intent['status'] );
 		}
@@ -51,6 +61,10 @@ class Manatee_Order_Meta {
 		if ( isset( $intent['expires_at'] ) ) {
 			$order->update_meta_data( self::EXPIRES_AT, sanitize_text_field( (string) $intent['expires_at'] ) );
 		}
+	}
+
+	public static function get_asset( WC_Order $order ): string {
+		return Manatee_Assets::normalize( (string) $order->get_meta( self::PAYMENT_ASSET, true ) );
 	}
 
 	public static function set_status( WC_Order $order, string $status ): void {

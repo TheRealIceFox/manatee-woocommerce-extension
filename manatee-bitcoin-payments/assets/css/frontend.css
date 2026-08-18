@@ -2,6 +2,65 @@
 	margin: 2rem 0;
 }
 
+.manatee-asset-selector {
+	border: 0;
+	display: grid;
+	gap: 0.65rem;
+	margin: 1rem 0 0;
+	padding: 0;
+}
+
+.manatee-asset-selector legend {
+	font-size: 0.9rem;
+	font-weight: 700;
+	margin-bottom: 0.2rem;
+}
+
+.manatee-asset-option {
+	align-items: center;
+	background: #ffffff;
+	border: 1px solid #d9e1ec;
+	border-radius: 8px;
+	cursor: pointer;
+	display: flex;
+	gap: 0.75rem;
+	margin: 0;
+	padding: 0.75rem 0.85rem;
+}
+
+.manatee-asset-option:has(input:checked) {
+	border-color: #c76b12;
+	box-shadow: 0 0 0 1px #c76b12;
+}
+
+.manatee-asset-option input {
+	margin: 0;
+}
+
+.manatee-asset-option span {
+	display: grid;
+	gap: 0.1rem;
+}
+
+.manatee-asset-option strong {
+	color: #111827;
+}
+
+.manatee-asset-option small {
+	color: #6b7280;
+	font-size: 0.75rem;
+	font-weight: 700;
+	letter-spacing: 0.06em;
+}
+
+.manatee-asset-single {
+	margin: 0.75rem 0 0;
+}
+
+.manatee-blocks-description {
+	display: block;
+}
+
 .manatee-payment-card {
 	align-items: stretch;
 	background: #ffffff;

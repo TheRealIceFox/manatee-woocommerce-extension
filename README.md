@@ -1,6 +1,6 @@
-# Manatee Bitcoin Payments for WooCommerce
+# Manatee Crypto Payments for WooCommerce
 
-This repository contains the WooCommerce extension for accepting Bitcoin payments through the Manatee Bitcoin Payment API.
+This repository contains the WooCommerce extension for accepting Bitcoin (BTC) and Bitcoin Cash (BCH) payments through Manatee.
 
 The distributable WordPress plugin lives in `manatee-bitcoin-payments/`. Repository-level files such as Docker, CI, and development documentation live in this root directory.
 
@@ -32,12 +32,12 @@ The plugin adds a WooCommerce payment gateway with ID `manatee_bitcoin`.
 
 Checkout flow:
 
-1. The customer selects Bitcoin at checkout.
-2. The plugin creates a Manatee Bitcoin payment via `POST /v1/btc/payments`.
+1. The customer selects the shared **Pay with crypto** method and chooses BTC or BCH.
+2. The plugin creates an asset-scoped payment through `POST /v1/btc/payments` or `POST /v1/bch/payments`.
 3. The plugin sends the WooCommerce order total as `fiat_amount` and `fiat_currency` to Manatee.
-4. The returned payment ID, address, satoshi amount, fiat amount, currency, exchange rate, rate timestamp, pricing source, status, expiry, and environment mode are stored on the WooCommerce order through WooCommerce CRUD metadata.
+4. The returned asset, network, payment ID, address, satoshi amount, pricing metadata, status, expiry, and environment mode are stored through WooCommerce CRUD metadata.
 5. The order is moved to `on-hold`, stock is reduced once, and the cart is emptied.
-6. The customer is redirected to the WooCommerce order received page and shown local Bitcoin payment instructions with a Bitcoin URI, QR code, status, amount, address, and expiry.
+6. The order received page shows asset-specific payment instructions, wallet URI, local QR code, status, amount, address, and expiry.
 7. Webhooks update the order asynchronously.
 8. The order received page polls the shop for verified status updates using the WooCommerce order ID and order key.
 
@@ -45,12 +45,14 @@ Checkout flow:
 
 * `Manatee_Plugin` bootstraps includes, gateway registration, REST routes, translations, and frontend/admin assets.
 * `Manatee_Bitcoin_Gateway` owns WooCommerce settings, checkout payment processing, payment instructions, and WooCommerce cancellation sync.
+* `Manatee_Assets` centralizes supported asset labels, API paths, and wallet URI schemes.
 * `Manatee_Blocks_Payment_Method` registers the Manatee payment method for WooCommerce Checkout Blocks.
 * `Manatee_Admin_Actions` handles admin-only actions such as the read-only API connection test.
+* `Manatee_Admin_Usage_Overview` isolates cached account usage retrieval and settings rendering from checkout processing.
 * `Manatee_API_Client` wraps `wp_remote_post()` and `wp_remote_get()` for Manatee endpoints.
 * `Manatee_Webhook_Controller` verifies signatures, deduplicates events, matches payments to orders, and updates order state.
 * `Manatee_Order_Meta` centralizes order meta keys and uses WooCommerce CRUD.
-* `Manatee_QR_Code` generates local SVG QR codes for Bitcoin payment URIs without calling a third-party QR service.
+* `Manatee_QR_Code` generates local SVG QR codes for payment URIs without calling a third-party QR service.
 * `Manatee_Logger` writes WooCommerce logs with recursive secret redaction.
 
 ## Webhook Security
@@ -70,9 +72,9 @@ Required headers:
 
 The HMAC SHA256 signature is calculated over `X-Manatee-Timestamp + "." + raw request body` with the configured webhook secret. The plugin rejects timestamps outside a five-minute clock-skew window.
 
-The legacy `X-Event-ID`, `X-Event-Type`, and body-only `X-Signature` headers are still accepted temporarily for backwards compatibility.
+The legacy `X-Event-ID`, `X-Event-Type`, and body-only `X-Signature` headers are still accepted temporarily for backwards compatibility, but only when the timestamped signature headers are absent.
 
-The plugin rejects missing secrets, invalid signatures, invalid JSON, and missing required fields before order mutation. Unknown but correctly signed events return `200 ignored` without changing an order. Duplicate event IDs return `200` without duplicate notes or state changes.
+The plugin rejects missing secrets, invalid signatures, invalid JSON, and missing required fields before order mutation. Asset and network data must match the stored order scope, preventing a BCH event from mutating a BTC order or vice versa. Unknown but correctly signed events return `200 ignored` without changing an order. Duplicate event IDs return `200` without duplicate notes or state changes.
 
 ## Local Development
 
@@ -92,12 +94,13 @@ After WordPress is available, activate WooCommerce and this plugin in the admin 
 
 * API Base URL
 * API Key
+* Enabled checkout assets (BTC and, where available, BCH)
 * Webhook Secret
 * Webhook URL Override, if the automatically generated WordPress URL is not reachable by the API
 * Environment Mode, using a testnet API key for test mode and a mainnet API key for live mode
-* Order status mapping
+* Asset-specific confirmation targets and order status mapping
 
-After saving the API Base URL and API Key, use the gateway settings' `Test API connection` button. It sends a read-only `GET /v1/usage` request to verify that WooCommerce can reach Manatee and that the API key is accepted.
+The settings page displays cached plan usage and active webhook monitors at the top. Use `Refresh and test connection` to run a read-only `GET /v1/usage` request immediately.
 
 When the Manatee API runs on the host or through the API test Docker stack with port `8080` published, use this API base URL inside WooCommerce:
 
@@ -129,10 +132,12 @@ Additional checks:
 
 ```sh
 composer lint
+composer audit --locked
 node --check assets/js/blocks.js
+node --check assets/js/frontend.js
 ```
 
-The PHPUnit suite covers the current `/v1/btc/payments` API contract, pending payment cancellation, order-key-protected status polling, the read-only `/v1/usage` connection test, WooCommerce order meta persistence, recursive log redaction, and hardened webhook behavior for invalid secrets, unknown events, duplicate events, payment ID mismatches, paid-order terminal events, and late confirmations after cancelled orders.
+The PHPUnit suite covers BTC and BCH API routing, wallet URIs, asset-specific confirmations, pending payment cancellation, usage caching, order-key-protected status polling, order metadata, log redaction, and hardened webhook behavior including asset/network isolation.
 
 ## CI
 
@@ -143,8 +148,9 @@ The workflow performs:
 * PHP 8.3 setup
 * Composer validation
 * Composer dependency installation
+* Composer dependency audit
 * PHP syntax linting
-* JavaScript syntax check for `assets/js/blocks.js`
+* JavaScript syntax checks for `assets/js/blocks.js` and `assets/js/frontend.js`
 * PHPUnit
 
 ## Packaging
@@ -198,7 +204,7 @@ node tools/capture-wordpress-org-screenshots.mjs
 
 ## Checkout Blocks
 
-`assets/js/blocks.js` and `Manatee_Blocks_Payment_Method` register the Manatee payment method for WooCommerce Checkout Blocks. The Blocks integration uses the same gateway ID (`manatee_bitcoin`) and server-side payment creation path as classic checkout, so payment creation, order metadata, webhook updates, and cancellation behavior stay consistent across both checkout experiences.
+`assets/js/blocks.js` and `Manatee_Blocks_Payment_Method` register the shared Manatee payment method for WooCommerce Checkout Blocks. The selected asset is sent as payment method data and handled by the same server-side gateway (`manatee_bitcoin`) as classic checkout.
 
 Before a WordPress.org submission, verify both classic checkout and Checkout Blocks against a real WooCommerce test shop.
 

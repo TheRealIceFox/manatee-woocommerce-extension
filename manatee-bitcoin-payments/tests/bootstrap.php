@@ -17,7 +17,10 @@ $GLOBALS['manatee_test_options'] = [];
 $GLOBALS['manatee_test_orders'] = [];
 $GLOBALS['manatee_test_transients'] = [];
 $GLOBALS['manatee_test_stock_increases'] = [];
+$GLOBALS['manatee_test_stock_reductions'] = [];
 $GLOBALS['manatee_test_notices'] = [];
+$GLOBALS['manatee_test_cart_emptied'] = false;
+$GLOBALS['manatee_test_timezone'] = new DateTimeZone('UTC');
 
 class WP_Error {
 	public function __construct(private readonly string $message)
@@ -166,9 +169,19 @@ class WC_Payment_Gateway {
 		return $this->settings[$key] ?? $default;
 	}
 
+	public function get_field_key($key): string
+	{
+		return 'woocommerce_' . $this->id . '_' . $key;
+	}
+
 	public function process_admin_options(): bool
 	{
 		return true;
+	}
+
+	public function is_available(): bool
+	{
+		return 'yes' === $this->enabled;
 	}
 
 	public function get_return_url(WC_Order $order): string
@@ -235,6 +248,13 @@ if (!function_exists('__')) {
 	}
 }
 
+if (!function_exists('_n')) {
+	function _n($single, $plural, $number, $domain = 'default'): string
+	{
+		return 1 === (int) $number ? (string) $single : (string) $plural;
+	}
+}
+
 if (!function_exists('add_action')) {
 	function add_action($hook_name, $callback, $priority = 10, $accepted_args = 1): void
 	{
@@ -277,6 +297,13 @@ if (!function_exists('esc_url_raw')) {
 	}
 }
 
+if (!function_exists('wp_parse_url')) {
+	function wp_parse_url($url, $component = -1)
+	{
+		return parse_url((string) $url, $component);
+	}
+}
+
 if (!function_exists('esc_html')) {
 	function esc_html($value): string
 	{
@@ -298,6 +325,81 @@ if (!function_exists('esc_attr__')) {
 	}
 }
 
+if (!function_exists('esc_attr')) {
+	function esc_attr($value): string
+	{
+		return esc_html($value);
+	}
+}
+
+if (!function_exists('esc_html_e')) {
+	function esc_html_e($text, $domain = 'default'): void
+	{
+		echo esc_html($text);
+	}
+}
+
+if (!function_exists('esc_url')) {
+	function esc_url($value, $protocols = null): string
+	{
+		return esc_html($value);
+	}
+}
+
+if (!function_exists('wp_kses_post')) {
+	function wp_kses_post($value): string
+	{
+		return (string) $value;
+	}
+}
+
+if (!function_exists('wpautop')) {
+	function wpautop($value): string
+	{
+		return '<p>' . (string) $value . '</p>';
+	}
+}
+
+if (!function_exists('wp_unslash')) {
+	function wp_unslash($value)
+	{
+		return $value;
+	}
+}
+
+if (!function_exists('checked')) {
+	function checked($checked, $current = true, $display = true): string
+	{
+		$result = (string) $checked === (string) $current ? 'checked="checked"' : '';
+		if ($display) {
+			echo $result;
+		}
+
+		return $result;
+	}
+}
+
+if (!function_exists('number_format_i18n')) {
+	function number_format_i18n($number): string
+	{
+		return number_format((float) $number, 0, '.', ',');
+	}
+}
+
+if (!function_exists('wp_date')) {
+	function wp_date($format, $timestamp = null, $timezone = null): string
+	{
+		$timestamp = null === $timestamp ? time() : (int) $timestamp;
+		$timezone = $timezone instanceof DateTimeZone
+			? $timezone
+			: $GLOBALS['manatee_test_timezone'];
+
+		return (new DateTimeImmutable('@' . $timestamp))
+			->setTimezone($timezone)
+			->format((string) $format);
+	}
+}
+
 if (!function_exists('absint')) {
 	function absint($value): int
 	{
@@ -316,6 +418,20 @@ if (!function_exists('rest_url')) {
 	function rest_url($path = ''): string
 	{
 		return 'https://shop.example.test/wp-json/' . ltrim((string) $path, '/');
+	}
+}
+
+if (!function_exists('admin_url')) {
+	function admin_url($path = ''): string
+	{
+		return 'https://shop.example.test/wp-admin/' . ltrim((string) $path, '/');
+	}
+}
+
+if (!function_exists('wp_nonce_url')) {
+	function wp_nonce_url($url, $action = -1, $name = '_wpnonce'): string
+	{
+		return (string) $url . '&amp;_wpnonce=test-nonce';
 	}
 }
 
@@ -439,9 +555,37 @@ if (!function_exists('wc_maybe_increase_stock_levels')) {
 	}
 }
 
+if (!function_exists('wc_reduce_stock_levels')) {
+	function wc_reduce_stock_levels($order_id): void
+	{
+		$GLOBALS['manatee_test_stock_reductions'][] = (int) $order_id;
+	}
+}
+
+if (!function_exists('WC')) {
+	function WC(): object
+	{
+		return new class() {
+			public object $cart;
+
+			public function __construct()
+			{
+				$this->cart = new class() {
+					public function empty_cart(): void
+					{
+						$GLOBALS['manatee_test_cart_emptied'] = true;
+					}
+				};
+			}
+		};
+	}
+}
+
 require_once __DIR__ . '/../includes/class-manatee-logger.php';
+require_once __DIR__ . '/../includes/class-manatee-assets.php';
 require_once __DIR__ . '/../includes/class-manatee-api-exception.php';
 require_once __DIR__ . '/../includes/class-manatee-api-client.php';
+require_once __DIR__ . '/../includes/class-manatee-admin-usage-overview.php';
 require_once __DIR__ . '/../includes/class-manatee-order-meta.php';
 require_once __DIR__ . '/../includes/class-manatee-qr-code.php';
 require_once __DIR__ . '/../includes/class-manatee-webhook-controller.php';

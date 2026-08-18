@@ -2,31 +2,662 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Manatee Bitcoin Payment Gateway for WooCommerce 0.1.2\n"
-"Report-Msgid-Bugs-To: https://manatee-api.io\n"
-"POT-Creation-Date: 2026-06-16 00:00+0000\n"
+"Project-Id-Version: Manatee Bitcoin and Bitcoin Cash Gateway for WooCommerce 0.2.0\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/manatee-bitcoin-payments\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"X-Generator: manual scaffold\n"
+"POT-Creation-Date: 2026-08-18T13:29:10+00:00\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: manatee-bitcoin-payment-gateway-for-woocommerce\n"
 
-#. Plugin Name
-msgid "Manatee Bitcoin Payment Gateway for WooCommerce"
+#. Plugin Name of the plugin
+#: manatee-bitcoin-payments.php
+msgid "Manatee Bitcoin and Bitcoin Cash Gateway for WooCommerce"
 msgstr ""
 
-#. Description
-msgid "Accept non-custodial Bitcoin payments in WooCommerce. Manatee verifies incoming Bitcoin transactions and updates your orders automatically."
+#. Plugin URI of the plugin
+#: manatee-bitcoin-payments.php
+msgid "https://manatee-api.io/woocommerce-bitcoin-payment-gateway"
 msgstr ""
 
-#: includes/class-manatee-gateway.php
+#. Description of the plugin
+#: manatee-bitcoin-payments.php
+msgid "Accept non-custodial Bitcoin and Bitcoin Cash payments in WooCommerce with signed payment status updates."
+msgstr ""
+
+#. Author of the plugin
+#: manatee-bitcoin-payments.php
+msgid "Manatee"
+msgstr ""
+
+#. Author URI of the plugin
+#: manatee-bitcoin-payments.php
+msgid "https://manatee-api.io"
+msgstr ""
+
+#: includes/class-manatee-admin-actions.php:28
+msgid "You are not allowed to test this connection."
+msgstr ""
+
+#: includes/class-manatee-admin-notices.php:30
+msgid "Manatee Crypto Payments for WooCommerce requires WooCommerce to be installed and active."
+msgstr ""
+
+#: includes/class-manatee-admin-notices.php:47
+msgid "Manatee crypto payments are missing an API key."
+msgstr ""
+
+#: includes/class-manatee-admin-notices.php:51
+msgid "Manatee crypto payment webhooks will not work until a webhook secret is configured."
+msgstr ""
+
+#: includes/class-manatee-admin-notices.php:70
+msgid "Manatee API connection test succeeded."
+msgstr ""
+
+#: includes/class-manatee-admin-notices.php:76
+msgid "Manatee API connection test failed because API Base URL or API Key is missing. Save both settings first."
+msgstr ""
+
+#: includes/class-manatee-admin-notices.php:80
+msgid "Manatee API connection test failed. Check the API Base URL, API Key, and WooCommerce logs."
+msgstr ""
+
+#: includes/class-manatee-admin-usage-overview.php:78
+msgid "Manatee account"
+msgstr ""
+
+#: includes/class-manatee-admin-usage-overview.php:79
+msgid "Plan usage at a glance"
+msgstr ""
+
+#: includes/class-manatee-admin-usage-overview.php:81
+msgid "Refresh and test connection"
+msgstr ""
+
+#: includes/class-manatee-admin-usage-overview.php:85
+msgid "Save a valid API Base URL and API Key to display current usage and limits."
+msgstr ""
+
+#: includes/class-manatee-admin-usage-overview.php:121
+msgid "Plan"
+msgstr ""
+
+#: includes/class-manatee-admin-usage-overview.php:125
+msgid "Mainnet confirmed payments remaining"
+msgstr ""
+
+#. translators: 1: confirmed payments used, 2: monthly allowance.
+#: includes/class-manatee-admin-usage-overview.php:132
+#, php-format
+msgid "%1$s of %2$s used this month"
+msgstr ""
+
+#. translators: %s: blockchain network name.
+#: includes/class-manatee-admin-usage-overview.php:144
+#, php-format
+msgid "%s active webhooks"
+msgstr ""
+
+#: includes/class-manatee-assets.php:54
+msgid "Bitcoin Cash"
+msgstr ""
+
+#: includes/class-manatee-assets.php:55
+#: includes/class-manatee-gateway.php:958
+msgid "Bitcoin"
+msgstr ""
+
+#: includes/class-manatee-blocks-payment-method.php:64
+#: includes/class-manatee-gateway.php:75
+#: includes/class-manatee-gateway.php:879
+#: includes/class-manatee-gateway.php:959
+msgid "Pay with crypto"
+msgstr ""
+
+#: includes/class-manatee-blocks-payment-method.php:65
+#: includes/class-manatee-gateway.php:82
+#: includes/class-manatee-gateway.php:880
+#: includes/class-manatee-gateway.php:968
+msgid "Choose Bitcoin or Bitcoin Cash."
+msgstr ""
+
+#: includes/class-manatee-blocks-payment-method.php:67
+#: includes/class-manatee-gateway.php:304
+msgid "Choose a cryptocurrency"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:31
+msgid "Crypto via Manatee"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:32
+msgid "Accept non-custodial Bitcoin and Bitcoin Cash payments through Manatee."
+msgstr ""
+
+#: includes/class-manatee-gateway.php:56
+msgid "Plan usage"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:58
+msgid "A short-lived cache keeps this overview responsive and avoids repeated API requests."
+msgstr ""
+
+#: includes/class-manatee-gateway.php:61
+msgid "Checkout"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:63
+msgid "Configure the shared crypto payment method and the assets customers may choose."
+msgstr ""
+
+#: includes/class-manatee-gateway.php:66
+msgid "Enable/Disable"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:68
+msgid "Enable crypto payments via Manatee"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:72
+msgid "Title"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:74
+msgid "Payment method title shown to customers during checkout."
+msgstr ""
+
+#: includes/class-manatee-gateway.php:79
+msgid "Description"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:81
+msgid "Payment method description shown to customers during checkout."
+msgstr ""
+
+#: includes/class-manatee-gateway.php:86
+msgid "Bitcoin (BTC)"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:88
+msgid "Offer Bitcoin in the crypto checkout"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:92
+msgid "Bitcoin Cash (BCH)"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:94
+msgid "Offer Bitcoin Cash in the crypto checkout"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:95
+msgid "Enable this only when BCH is available for the API key network and a BCH receive configuration exists in Manatee."
+msgstr ""
+
+#: includes/class-manatee-gateway.php:99
+msgid "Manatee connection"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:101
+msgid "Use one network-scoped API key. Enabled assets on that network share the key and webhook secret."
+msgstr ""
+
+#: includes/class-manatee-gateway.php:104
+msgid "Environment Mode"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:106
+msgid "Use a testnet Manatee API key for test mode and a mainnet Manatee API key for live mode. The selected value is stored on each order for auditability."
+msgstr ""
+
+#: includes/class-manatee-gateway.php:109
+msgid "Test"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:110
+msgid "Live"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:114
+msgid "API Base URL"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:116
+msgid "Base URL of the Manatee Payment API."
+msgstr ""
+
+#: includes/class-manatee-gateway.php:121
+msgid "API Key"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:123
+msgid "Bearer token used to authenticate with the Manatee API."
+msgstr ""
+
+#: includes/class-manatee-gateway.php:128
+msgid "Connection Test"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:130
+msgid "Save your API Base URL and API Key, then run a read-only request to /v1/usage."
+msgstr ""
+
+#: includes/class-manatee-gateway.php:133
+msgid "Webhook delivery"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:135
+msgid "Manatee signs lifecycle events for both assets with the same network-scoped webhook secret."
+msgstr ""
+
+#: includes/class-manatee-gateway.php:138
+msgid "Webhook Secret"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:140
+msgid "Secret used to verify Manatee webhook signatures."
+msgstr ""
+
+#: includes/class-manatee-gateway.php:145
+msgid "Default Webhook URL"
+msgstr ""
+
+#. translators: %s: webhook URL.
+#: includes/class-manatee-gateway.php:149
+#, php-format
+msgid "Used when no override is configured: %s"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:154
+msgid "Webhook URL Override"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:156
+msgid "Optional absolute webhook URL sent to Manatee. Leave empty to use the default WordPress REST URL. The URL must point to this shop endpoint: /wp-json/manatee/v1/webhook."
+msgstr ""
+
+#: includes/class-manatee-gateway.php:161
+msgid "Payment processing"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:163
+msgid "These order and expiry rules apply to both Bitcoin and Bitcoin Cash."
+msgstr ""
+
+#: includes/class-manatee-gateway.php:166
+msgid "BTC Confirmations Required"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:168
+#: includes/class-manatee-gateway.php:179
+msgid "Manatee API accepts values from 1 to 6."
+msgstr ""
+
+#: includes/class-manatee-gateway.php:177
+msgid "BCH Confirmations Required"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:188
+msgid "Order Status When Detected"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:192
+msgid "Status applied when a crypto transaction is detected but not fully confirmed."
+msgstr ""
+
+#: includes/class-manatee-gateway.php:195
+msgid "Order Status When Confirmed"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:199
+msgid "Fallback status if payment_complete cannot be applied."
+msgstr ""
+
+#: includes/class-manatee-gateway.php:202
+msgid "Payment Expiry Minutes"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:212
+msgid "Debug Logging"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:214
+msgid "Log debug information in WooCommerce logs"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:240
+msgid "Test API connection"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:324
+#: includes/class-manatee-gateway.php:382
+msgid "Please choose an available cryptocurrency."
+msgstr ""
+
+#: includes/class-manatee-gateway.php:376
+msgid "Unable to start the crypto payment for this order."
+msgstr ""
+
+#. translators: 1: cryptocurrency name, 2: payment intent id.
+#: includes/class-manatee-gateway.php:406
+#, php-format
+msgid "Awaiting %1$s payment via Manatee. Payment Intent: %2$s"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:440
+msgid "Crypto payment could not be started. Please choose another payment method or try again."
+msgstr ""
+
+#. translators: 1: current concurrent payments, 2: allowed concurrent payments.
+#: includes/class-manatee-gateway.php:470
+#, php-format
+msgid "Manatee could not create the crypto payment because the concurrent payment limit was reached (%1$d of %2$d active). Pending payments can be cancelled; confirmed, expired, or cancelled payments release a slot."
+msgstr ""
+
+#: includes/class-manatee-gateway.php:476
+msgid "Manatee could not create the crypto payment because the concurrent payment limit was reached. Pending payments can be cancelled; confirmed, expired, or cancelled payments release a slot."
+msgstr ""
+
+#: includes/class-manatee-gateway.php:479
+msgid "Crypto checkout is temporarily at capacity. Please try again shortly or choose another payment method."
+msgstr ""
+
+#: includes/class-manatee-gateway.php:524
+msgid "WooCommerce order was cancelled, but the Manatee payment was already in progress. Manual review may be required."
+msgstr ""
+
+#. translators: %s: cryptocurrency name.
+#: includes/class-manatee-gateway.php:538
+#, php-format
+msgid "Manatee %s payment cancelled after WooCommerce order cancellation."
+msgstr ""
+
+#: includes/class-manatee-gateway.php:552
+msgid "Could not cancel the Manatee crypto payment automatically. Manual review required."
+msgstr ""
+
+#. translators: 1: localized satoshi amount, 2: decimal coin amount, 3: asset ticker.
+#: includes/class-manatee-gateway.php:593
+#, php-format
+msgid "%1$s sats (%2$s %3$s)"
+msgstr ""
+
+#. translators: %s: cryptocurrency name.
+#: includes/class-manatee-gateway.php:600
+#, php-format
+msgid "Your %s payment was detected, but this order was cancelled. Do not send another payment. Please contact the store; the payment must be reviewed manually and the store will advise you about a possible refund."
+msgstr ""
+
+#. translators: %s: cryptocurrency name.
+#: includes/class-manatee-gateway.php:605
+#, php-format
+msgid "Your %s payment was confirmed, but this order was cancelled. Do not send another payment. The store must review this payment manually. Please contact the store about fulfilment or a possible refund."
+msgstr ""
+
+#. translators: %s: cryptocurrency ticker.
+#: includes/class-manatee-gateway.php:610
+#, php-format
+msgid "%s payment"
+msgstr ""
+
+#. translators: %s: cryptocurrency name.
+#: includes/class-manatee-gateway.php:615
+#, php-format
+msgid "Send %s to complete your order"
+msgstr ""
+
+#. translators: %s: cryptocurrency ticker.
+#: includes/class-manatee-gateway.php:620
+#, php-format
+msgid "%s address"
+msgstr ""
+
+#. translators: %s: cryptocurrency name.
+#: includes/class-manatee-gateway.php:625
+#, php-format
+msgid "%s payment QR code"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:644
+msgid "Send the exact amount below. This page checks for verified payment updates automatically."
+msgstr ""
+
+#: includes/class-manatee-gateway.php:647
 msgid "Order cancelled after payment"
 msgstr ""
 
-#: includes/class-manatee-gateway.php
-msgid "Your Bitcoin payment was detected, but this order was cancelled. Do not send another payment. Please contact the store; the payment must be reviewed manually and the store will advise you about a possible refund."
+#: includes/class-manatee-gateway.php:652
+msgid "Amount"
 msgstr ""
 
-#: includes/class-manatee-gateway.php
-msgid "Your Bitcoin payment was confirmed, but this order was cancelled. Do not send another payment. The store must review this payment manually. Please contact the store about fulfilment or a possible refund."
+#: includes/class-manatee-gateway.php:659
+msgid "Payment ID"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:667
+msgid "Open wallet"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:681
+msgid "Status"
+msgstr ""
+
+#. translators: %d: blockchain confirmation count.
+#: includes/class-manatee-gateway.php:689
+#: includes/class-manatee-webhook-controller.php:433
+#, php-format
+msgid "%d confirmation"
+msgid_plural "%d confirmations"
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/class-manatee-gateway.php:728
+#: includes/class-manatee-gateway.php:740
+msgid "Expires at"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:755
+#: includes/class-manatee-webhook-controller.php:404
+msgid "Payment seen, waiting for confirmations"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:757
+#: includes/class-manatee-webhook-controller.php:406
+msgid "Payment confirmed"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:759
+#: includes/class-manatee-webhook-controller.php:408
+msgid "Payment expired"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:761
+#: includes/class-manatee-webhook-controller.php:410
+msgid "Payment cancelled"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:763
+#: includes/class-manatee-webhook-controller.php:412
+msgid "Payment failed"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:766
+#: includes/class-manatee-webhook-controller.php:415
+msgid "Waiting for payment"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:787
+msgid "Manatee Payment Intent"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:788
+msgid "Asset"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:789
+msgid "Network"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:790
+msgid "Payment Address"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:791
+msgid "Amount Sats"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:792
+msgid "Fiat Amount"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:793
+msgid "Currency"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:794
+msgid "Exchange Rate"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:795
+msgid "Rate Timestamp"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:796
+msgid "Pricing Source"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:797
+msgid "Environment"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:798
+msgid "Payment Status"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:799
+msgid "TXID"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:800
+msgid "Confirmations"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:804
+msgid "Manatee Crypto Payment"
+msgstr ""
+
+#: includes/class-manatee-gateway.php:967
+msgid "Pay securely with Bitcoin."
+msgstr ""
+
+#: includes/class-manatee-webhook-controller.php:55
+msgid "Missing order credentials."
+msgstr ""
+
+#: includes/class-manatee-webhook-controller.php:60
+#: includes/class-manatee-webhook-controller.php:134
+msgid "Order not found."
+msgstr ""
+
+#: includes/class-manatee-webhook-controller.php:64
+msgid "Invalid order key."
+msgstr ""
+
+#: includes/class-manatee-webhook-controller.php:90
+msgid "Invalid webhook signature."
+msgstr ""
+
+#: includes/class-manatee-webhook-controller.php:95
+msgid "Invalid JSON."
+msgstr ""
+
+#: includes/class-manatee-webhook-controller.php:112
+msgid "Webhook event type mismatch."
+msgstr ""
+
+#: includes/class-manatee-webhook-controller.php:118
+msgid "Missing required webhook fields."
+msgstr ""
+
+#: includes/class-manatee-webhook-controller.php:128
+msgid "Event already processed."
+msgstr ""
+
+#: includes/class-manatee-webhook-controller.php:149
+msgid "Order payment intent is missing."
+msgstr ""
+
+#: includes/class-manatee-webhook-controller.php:162
+msgid "Payment intent mismatch."
+msgstr ""
+
+#: includes/class-manatee-webhook-controller.php:180
+msgid "Webhook processed."
+msgstr ""
+
+#: includes/class-manatee-webhook-controller.php:274
+msgid "Webhook asset is missing."
+msgstr ""
+
+#: includes/class-manatee-webhook-controller.php:286
+msgid "Payment asset mismatch."
+msgstr ""
+
+#: includes/class-manatee-webhook-controller.php:292
+msgid "Webhook network is missing."
+msgstr ""
+
+#: includes/class-manatee-webhook-controller.php:304
+msgid "Payment network mismatch."
+msgstr ""
+
+#: includes/class-manatee-webhook-controller.php:319
+msgid "Webhook payment status mismatch."
+msgstr ""
+
+#. translators: %s: cryptocurrency name.
+#: includes/class-manatee-webhook-controller.php:356
+#, php-format
+msgid "%s payment confirmed after order was cancelled or failed. Manual review required."
+msgstr ""
+
+#. translators: 1: cryptocurrency name, 2: transaction id.
+#: includes/class-manatee-webhook-controller.php:443
+#, php-format
+msgid "%1$s payment detected. TXID: %2$s"
+msgstr ""
+
+#. translators: %s: cryptocurrency name.
+#: includes/class-manatee-webhook-controller.php:449
+#, php-format
+msgid "%s payment detected."
+msgstr ""
+
+#. translators: 1: cryptocurrency name, 2: confirmation count.
+#: includes/class-manatee-webhook-controller.php:464
+#, php-format
+msgid "%1$s payment confirmed with %2$d confirmations."
+msgstr ""
+
+#. translators: %s: cryptocurrency name.
+#: includes/class-manatee-webhook-controller.php:512
+#, php-format
+msgid "%s payment failed."
+msgstr ""
+
+#. translators: %s: cryptocurrency name.
+#: includes/class-manatee-webhook-controller.php:518
+#, php-format
+msgid "%s payment cancelled."
+msgstr ""
+
+#. translators: %s: cryptocurrency name.
+#: includes/class-manatee-webhook-controller.php:525
+#, php-format
+msgid "%s payment expired."
 msgstr ""

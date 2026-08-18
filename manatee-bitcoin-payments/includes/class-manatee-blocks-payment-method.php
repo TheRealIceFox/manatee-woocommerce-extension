@@ -32,6 +32,10 @@ class Manatee_Blocks_Payment_Method extends \Automattic\WooCommerce\Blocks\Payme
 	}
 
 	public function is_active(): bool {
+		if ( empty( $this->get_enabled_asset_data() ) ) {
+			return false;
+		}
+
 		if ( $this->gateway instanceof Manatee_Bitcoin_Gateway && method_exists( $this->gateway, 'is_available' ) ) {
 			return $this->gateway->is_available();
 		}
@@ -57,9 +61,33 @@ class Manatee_Blocks_Payment_Method extends \Automattic\WooCommerce\Blocks\Payme
 
 	public function get_payment_method_data(): array {
 		return array(
-			'title'       => isset( $this->settings['title'] ) ? sanitize_text_field( $this->settings['title'] ) : __( 'Bitcoin', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
-			'description' => isset( $this->settings['description'] ) ? wp_kses_post( $this->settings['description'] ) : __( 'Pay securely with Bitcoin.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
+			'title'       => $this->gateway instanceof Manatee_Bitcoin_Gateway ? $this->gateway->title : __( 'Pay with crypto', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
+			'description' => $this->gateway instanceof Manatee_Bitcoin_Gateway ? wp_kses_post( $this->gateway->description ) : __( 'Choose Bitcoin or Bitcoin Cash.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
+			'assets'      => $this->get_enabled_asset_data(),
+			'chooseLabel' => __( 'Choose a cryptocurrency', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
 			'supports'    => $this->get_supported_features(),
+		);
+	}
+
+	/**
+	 * Return customer-facing data for enabled assets.
+	 *
+	 * @return array<int,array<string,string>>
+	 */
+	private function get_enabled_asset_data(): array {
+		$assets = $this->gateway instanceof Manatee_Bitcoin_Gateway
+			? $this->gateway->get_enabled_assets()
+			: array( Manatee_Assets::BTC );
+
+		return array_map(
+			static function ( string $asset ): array {
+				return array(
+					'id'     => $asset,
+					'label'  => Manatee_Assets::label( $asset ),
+					'ticker' => Manatee_Assets::ticker( $asset ),
+				);
+			},
+			$assets
 		);
 	}
 

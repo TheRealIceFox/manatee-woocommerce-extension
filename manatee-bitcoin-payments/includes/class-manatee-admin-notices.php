@@ -27,7 +27,7 @@ class Manatee_Admin_Notices {
 
 		printf(
 			'<div class="notice notice-error"><p>%s</p></div>',
-			esc_html__( 'Manatee Bitcoin Payments for WooCommerce requires WooCommerce to be installed and active.', 'manatee-bitcoin-payment-gateway-for-woocommerce' )
+			esc_html__( 'Manatee Crypto Payments for WooCommerce requires WooCommerce to be installed and active.', 'manatee-bitcoin-payment-gateway-for-woocommerce' )
 		);
 	}
 
@@ -44,23 +44,29 @@ class Manatee_Admin_Notices {
 		}
 
 		if ( empty( $settings['api_key'] ) ) {
-			self::render_warning( __( 'Manatee Bitcoin payments are missing an API key.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) );
+			self::render_warning( __( 'Manatee crypto payments are missing an API key.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) );
 		}
 
 		if ( empty( $settings['webhook_secret'] ) ) {
-			self::render_warning( __( 'Manatee Bitcoin payment webhooks will not work until a webhook secret is configured.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) );
+			self::render_warning( __( 'Manatee crypto payment webhooks will not work until a webhook secret is configured.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) );
 		}
 	}
 
 	private static function is_gateway_settings_screen(): bool {
+		// These read-only routing values do not trigger a state change.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$page    = isset( $_GET['page'] ) ? sanitize_text_field( wp_unslash( $_GET['page'] ) ) : '';
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$tab     = isset( $_GET['tab'] ) ? sanitize_text_field( wp_unslash( $_GET['tab'] ) ) : '';
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$section = isset( $_GET['section'] ) ? sanitize_text_field( wp_unslash( $_GET['section'] ) ) : '';
 
 		return 'wc-settings' === $page && 'checkout' === $tab && 'manatee_bitcoin' === $section;
 	}
 
 	private static function render_connection_test_notice(): void {
+		// The query values only select a notice after the nonce-protected admin action redirects.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$result = isset( $_GET['manatee_connection_test'] ) ? sanitize_key( wp_unslash( $_GET['manatee_connection_test'] ) ) : '';
 		if ( '' === $result ) {
 			return;
@@ -71,6 +77,7 @@ class Manatee_Admin_Notices {
 			return;
 		}
 
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$reason = isset( $_GET['manatee_connection_reason'] ) ? sanitize_key( wp_unslash( $_GET['manatee_connection_reason'] ) ) : '';
 		if ( 'missing_credentials' === $reason ) {
 			self::render_error( __( 'Manatee API connection test failed because API Base URL or API Key is missing. Save both settings first.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) );

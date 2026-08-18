@@ -66,6 +66,7 @@ class Manatee_Webhook_Controller {
 
 		$status        = sanitize_key( (string) $order->get_meta( Manatee_Order_Meta::PAYMENT_STATUS, true ) );
 		$confirmations = absint( $order->get_meta( Manatee_Order_Meta::CONFIRMATIONS, true ) );
+		$confirmation_label = $this->confirmation_label( $confirmations );
 		$order_cancelled_after_payment = $order->has_status( 'cancelled' )
 			&& in_array( $status, array( 'detected', 'confirmed' ), true );
 
@@ -74,6 +75,7 @@ class Manatee_Webhook_Controller {
 				'payment_status' => '' !== $status ? $status : 'pending',
 				'status_label'   => $this->status_label( $status ),
 				'confirmations'  => $confirmations,
+				'confirmation_label' => $confirmation_label,
 				'is_terminal'    => in_array( $status, array( 'confirmed', 'expired', 'cancelled', 'failed' ), true ),
 				'order_cancelled_after_payment' => $order_cancelled_after_payment,
 			),
@@ -99,13 +101,17 @@ class Manatee_Webhook_Controller {
 				(string) $request->get_header( 'x-event-id' )
 			)
 		);
-		$type     = sanitize_text_field(
+		$header_type = sanitize_text_field(
 			$this->first_non_empty(
 				(string) $request->get_header( 'x-manatee-event-type' ),
 				(string) $request->get_header( 'x-event-type' )
 			)
 		);
-		$type     = '' !== $type || empty( $event['type'] ) ? $type : sanitize_text_field( (string) $event['type'] );
+		$body_type = empty( $event['type'] ) ? '' : sanitize_text_field( (string) $event['type'] );
+		if ( '' !== $header_type && '' !== $body_type && $header_type !== $body_type ) {
+			return new WP_REST_Response( array( 'message' => __( 'Webhook event type mismatch.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) ), 400 );
+		}
+		$type     = $this->first_non_empty( $header_type, $body_type );
 		$data     = isset( $event['data'] ) && is_array( $event['data'] ) ? $event['data'] : array();
 
 		if ( '' === $event_id || '' === $type || empty( $data['payment_id'] ) ) {
@@ -156,6 +162,16 @@ class Manatee_Webhook_Controller {
 			return new WP_REST_Response( array( 'message' => __( 'Payment intent mismatch.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) ), 409 );
 		}
 
+		$scope_error = $this->validate_event_scope( $order, $data );
+		if ( $scope_error instanceof WP_REST_Response ) {
+			return $scope_error;
+		}
+
+		$status_error = $this->validate_event_status( $type, $data );
+		if ( $status_error instanceof WP_REST_Response ) {
+			return $status_error;
+		}
+
 		$processed = $this->apply_event_to_order( $order, $type, $data );
 		if ( $processed ) {
 			set_transient( $dedupe_key, '1', WEEK_IN_SECONDS );
@@ -175,8 +191,10 @@ class Manatee_Webhook_Controller {
 		$timestamp = trim( (string) $request->get_header( 'x-manatee-timestamp' ) );
 		$signature = trim( (string) $request->get_header( 'x-manatee-signature' ) );
 
-		if ( '' !== $timestamp && '' !== $signature && $this->is_timestamped_signature_valid( $secret, $signature, $timestamp, $raw_body ) ) {
-			return true;
+		if ( '' !== $timestamp || '' !== $signature ) {
+			return '' !== $timestamp
+				&& '' !== $signature
+				&& $this->is_timestamped_signature_valid( $secret, $signature, $timestamp, $raw_body );
 		}
 
 		$legacy_signature = trim( (string) $request->get_header( 'x-signature' ) );
@@ -248,26 +266,97 @@ class Manatee_Webhook_Controller {
 		return ! empty( $orders ) && $orders[0] instanceof WC_Order ? $orders[0] : null;
 	}
 
+	private function validate_event_scope( WC_Order $order, array $data ): ?WP_REST_Response {
+		$stored_asset = Manatee_Order_Meta::get_asset( $order );
+		$event_asset  = isset( $data['asset'] ) ? sanitize_key( (string) $data['asset'] ) : '';
+
+		if ( '' === $event_asset && Manatee_Assets::BCH === $stored_asset ) {
+			return new WP_REST_Response( array( 'message' => __( 'Webhook asset is missing.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) ), 400 );
+		}
+
+		if ( '' !== $event_asset && ( ! Manatee_Assets::is_supported( $event_asset ) || $stored_asset !== $event_asset ) ) {
+			$this->logger->error(
+				'Manatee webhook rejected because the asset did not match the order.',
+				array(
+					'order_id'    => $order->get_id(),
+					'stored_asset' => $stored_asset,
+					'event_asset'  => $event_asset,
+				)
+			);
+			return new WP_REST_Response( array( 'message' => __( 'Payment asset mismatch.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) ), 409 );
+		}
+
+		$stored_network = sanitize_key( (string) $order->get_meta( Manatee_Order_Meta::PAYMENT_NETWORK, true ) );
+		$event_network  = isset( $data['network'] ) ? sanitize_key( (string) $data['network'] ) : '';
+		if ( '' !== $stored_network && '' === $event_network ) {
+			return new WP_REST_Response( array( 'message' => __( 'Webhook network is missing.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) ), 400 );
+		}
+
+		if ( '' !== $stored_network && '' !== $event_network && $stored_network !== $event_network ) {
+			$this->logger->error(
+				'Manatee webhook rejected because the network did not match the order.',
+				array(
+					'order_id'      => $order->get_id(),
+					'stored_network' => $stored_network,
+					'event_network'  => $event_network,
+				)
+			);
+			return new WP_REST_Response( array( 'message' => __( 'Payment network mismatch.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) ), 409 );
+		}
+
+		return null;
+	}
+
+	/**
+	 * Ensure an optional payload status agrees with the signed event type.
+	 *
+	 * @param string              $type Signed webhook event type.
+	 * @param array<string,mixed> $data Webhook event data.
+	 */
+	private function validate_event_status( string $type, array $data ): ?WP_REST_Response {
+		$event_status = isset( $data['status'] ) ? sanitize_key( (string) $data['status'] ) : '';
+		if ( '' !== $event_status && $event_status !== $this->status_from_event_type( $type ) ) {
+			return new WP_REST_Response( array( 'message' => __( 'Webhook payment status mismatch.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) ), 400 );
+		}
+
+		return null;
+	}
+
 	private function apply_event_to_order( WC_Order $order, string $type, array $data ): bool {
-		$status        = isset( $data['status'] ) ? sanitize_text_field( (string) $data['status'] ) : $this->status_from_event_type( $type );
+		$status        = $this->status_from_event_type( $type );
 		$txid          = isset( $data['txid'] ) ? sanitize_text_field( (string) $data['txid'] ) : '';
 		$confirmations = isset( $data['confirmations'] ) ? absint( $data['confirmations'] ) : 0;
+		$current_status = sanitize_key( (string) $order->get_meta( Manatee_Order_Meta::PAYMENT_STATUS, true ) );
+
+		if ( $current_status === $status ) {
+			$stored_confirmations = absint( $order->get_meta( Manatee_Order_Meta::CONFIRMATIONS, true ) );
+			$this->update_payment_meta( $order, $status, $txid, max( $stored_confirmations, $confirmations ) );
+			$order->save();
+			return true;
+		}
+
+		if ( 'confirmed' === $current_status && 'payment.confirmed' !== $type ) {
+			return true;
+		}
 
 		if ( $this->is_paid_order( $order ) ) {
-			if ( in_array( $type, array( 'payment.expired', 'payment.failed', 'payment.cancelled' ), true ) ) {
-				return true;
-			}
-
 			if ( 'payment.confirmed' === $type ) {
 				$this->update_payment_meta( $order, $status, $txid, $confirmations );
 				$order->save();
-				return true;
 			}
+
+			return true;
 		}
 
 		if ( 'payment.confirmed' === $type && $order->has_status( array( 'cancelled', 'failed' ) ) ) {
 			$this->update_payment_meta( $order, $status, $txid, $confirmations );
-			$order->add_order_note( __( 'Bitcoin payment confirmed after order was cancelled or failed. Manual review required.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) );
+			$order->add_order_note(
+				sprintf(
+					/* translators: %s: cryptocurrency name. */
+					__( '%s payment confirmed after order was cancelled or failed. Manual review required.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
+					Manatee_Assets::label( Manatee_Order_Meta::get_asset( $order ) )
+				)
+			);
 			// Conservative choice: leave cancelled/failed unchanged to avoid automatic fulfillment.
 			$order->save();
 			return true;
@@ -283,13 +372,13 @@ class Manatee_Webhook_Controller {
 				$this->handle_confirmed( $order, $txid, $confirmations );
 				break;
 			case 'payment.expired':
-				$this->handle_terminal_unpaid_event( $order, 'expired', 'cancelled', $txid, $confirmations, __( 'Bitcoin payment expired.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) );
+				$this->handle_terminal_unpaid_event( $order, 'expired', 'cancelled', $txid, $confirmations, $this->asset_event_note( $order, 'expired' ) );
 				break;
 			case 'payment.failed':
-				$this->handle_terminal_unpaid_event( $order, 'failed', 'failed', $txid, $confirmations, __( 'Bitcoin payment failed.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) );
+				$this->handle_terminal_unpaid_event( $order, 'failed', 'failed', $txid, $confirmations, $this->asset_event_note( $order, 'failed' ) );
 				break;
 			case 'payment.cancelled':
-				$this->handle_terminal_unpaid_event( $order, 'cancelled', 'cancelled', $txid, $confirmations, __( 'Bitcoin payment cancelled.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) );
+				$this->handle_terminal_unpaid_event( $order, 'cancelled', 'cancelled', $txid, $confirmations, $this->asset_event_note( $order, 'cancelled' ) );
 				break;
 		}
 
@@ -329,14 +418,37 @@ class Manatee_Webhook_Controller {
 		}
 	}
 
+	/**
+	 * Build a translated confirmation count for status polling.
+	 *
+	 * @param int $confirmations Current confirmation count.
+	 */
+	private function confirmation_label( int $confirmations ): string {
+		if ( $confirmations <= 0 ) {
+			return '';
+		}
+
+		return sprintf(
+			/* translators: %d: blockchain confirmation count. */
+			_n( '%d confirmation', '%d confirmations', $confirmations, 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
+			$confirmations
+		);
+	}
+
 	private function handle_detected( WC_Order $order, string $txid ): void {
+		$asset_label = Manatee_Assets::label( Manatee_Order_Meta::get_asset( $order ) );
 		$note = '' !== $txid
 			? sprintf(
-				/* translators: %s: transaction id. */
-				__( 'Bitcoin payment detected. TXID: %s', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
+				/* translators: 1: cryptocurrency name, 2: transaction id. */
+				__( '%1$s payment detected. TXID: %2$s', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
+				$asset_label,
 				$txid
 			)
-			: __( 'Bitcoin payment detected.', 'manatee-bitcoin-payment-gateway-for-woocommerce' );
+			: sprintf(
+				/* translators: %s: cryptocurrency name. */
+				__( '%s payment detected.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
+				$asset_label
+			);
 
 		$order->add_order_note( $note );
 
@@ -348,8 +460,9 @@ class Manatee_Webhook_Controller {
 	private function handle_confirmed( WC_Order $order, string $txid, int $confirmations ): void {
 		$order->add_order_note(
 			sprintf(
-				/* translators: %d: confirmation count. */
-				__( 'Bitcoin payment confirmed with %d confirmations.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
+				/* translators: 1: cryptocurrency name, 2: confirmation count. */
+				__( '%1$s payment confirmed with %2$d confirmations.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
+				Manatee_Assets::label( Manatee_Order_Meta::get_asset( $order ) ),
 				$confirmations
 			)
 		);
@@ -387,6 +500,32 @@ class Manatee_Webhook_Controller {
 
 		wc_maybe_increase_stock_levels( $order->get_id() );
 		Manatee_Order_Meta::set_stock_restored( $order, true );
+	}
+
+	private function asset_event_note( WC_Order $order, string $status ): string {
+		$asset_label = Manatee_Assets::label( Manatee_Order_Meta::get_asset( $order ) );
+
+		switch ( $status ) {
+			case 'failed':
+				return sprintf(
+					/* translators: %s: cryptocurrency name. */
+					__( '%s payment failed.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
+					$asset_label
+				);
+			case 'cancelled':
+				return sprintf(
+					/* translators: %s: cryptocurrency name. */
+					__( '%s payment cancelled.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
+					$asset_label
+				);
+			case 'expired':
+			default:
+				return sprintf(
+					/* translators: %s: cryptocurrency name. */
+					__( '%s payment expired.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
+					$asset_label
+				);
+		}
 	}
 
 	private function is_paid_order( WC_Order $order ): bool {

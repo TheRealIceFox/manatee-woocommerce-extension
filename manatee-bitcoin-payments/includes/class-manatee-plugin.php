@@ -48,10 +48,12 @@ class Manatee_Plugin {
 	private function load_files(): void {
 		$files = array(
 			'class-manatee-logger.php',
+			'class-manatee-assets.php',
 			'class-manatee-order-meta.php',
 			'class-manatee-qr-code.php',
 			'class-manatee-api-exception.php',
 			'class-manatee-api-client.php',
+			'class-manatee-admin-usage-overview.php',
 			'class-manatee-gateway.php',
 			'class-manatee-webhook-controller.php',
 			'class-manatee-admin-actions.php',
@@ -111,6 +113,10 @@ class Manatee_Plugin {
 	 * Load customer-facing payment instruction styling.
 	 */
 	public function enqueue_frontend_assets(): void {
+		if ( function_exists( 'is_checkout' ) && ! is_checkout() ) {
+			return;
+		}
+
 		wp_enqueue_style(
 			'manatee-bitcoin-payments-frontend',
 			MANATEE_BTC_PAYMENTS_URL . 'assets/css/frontend.css',

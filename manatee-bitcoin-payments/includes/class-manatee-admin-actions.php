@@ -55,7 +55,8 @@ class Manatee_Admin_Actions {
 					$api_key,
 					$logger
 				);
-				$client->test_connection();
+				$usage = $client->test_connection();
+				Manatee_Admin_Usage_Overview::cache( $api_base_url, $api_key, $usage );
 			} catch ( RuntimeException $exception ) {
 				$result = 'failure';
 				$reason = 'request_failed';
