@@ -9,6 +9,11 @@ defined( 'ABSPATH' ) || exit;
 
 class Manatee_Admin_Actions {
 	/**
+	 * Posted field used to request a connection test after saving settings.
+	 */
+	public const SAVE_AND_TEST_FIELD = 'manatee_test_connection_after_save';
+
+	/**
 	 * Register admin-post handlers.
 	 */
 	public static function init(): void {
@@ -32,6 +37,32 @@ class Manatee_Admin_Actions {
 		}
 
 		check_admin_referer( 'manatee_test_connection' );
+		self::run_connection_test();
+	}
+
+	/**
+	 * Test the connection after WooCommerce has saved the gateway settings.
+	 *
+	 * WooCommerce verifies the settings nonce before firing the gateway-specific
+	 * update hook that calls this method.
+	 */
+	public static function test_saved_connection(): void {
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			wp_die(
+				esc_html__( 'You are not allowed to test this connection.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
+				'',
+				array( 'response' => 403 )
+			);
+		}
+
+		check_admin_referer( 'woocommerce-settings' );
+		self::run_connection_test();
+	}
+
+	/**
+	 * Run the connection test with the persisted gateway settings and redirect.
+	 */
+	private static function run_connection_test(): void {
 
 		$settings = get_option( 'woocommerce_manatee_bitcoin_settings', array() );
 		if ( ! is_array( $settings ) ) {

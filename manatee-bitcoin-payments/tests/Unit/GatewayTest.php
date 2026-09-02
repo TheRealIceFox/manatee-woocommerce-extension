@@ -158,6 +158,54 @@ final class GatewayTest extends TestCase
 		self::assertCount(1, $GLOBALS['manatee_test_http_requests']);
 	}
 
+	public function testConnectionActionsSubmitGatewaySettingsBeforeTesting(): void
+	{
+		$gateway = new Manatee_Bitcoin_Gateway();
+		$connectionHtml = $gateway->generate_manatee_connection_test_html('connection_test', [
+			'title' => 'Connection Test',
+			'description' => 'Save and test.',
+		]);
+		$usageHtml = $gateway->generate_manatee_usage_overview_html('usage_overview', [
+			'description' => 'Cached briefly.',
+		]);
+
+		foreach ([$connectionHtml, $usageHtml] as $html) {
+			self::assertStringContainsString('type="submit"', $html);
+			self::assertStringContainsString('name="manatee_test_connection_after_save"', $html);
+			self::assertStringNotContainsString('admin-post.php?action=manatee_test_connection', $html);
+		}
+		self::assertStringContainsString('<input type="hidden" name="save" value="1" />', $usageHtml);
+	}
+
+	public function testBothAssetTogglesExplainReceiveWalletRequirement(): void
+	{
+		$gateway = new Manatee_Bitcoin_Gateway();
+
+		self::assertSame(
+			'Enable this only after configuring a BTC receive wallet for the selected API key network in Manatee.',
+			$gateway->form_fields['enable_btc']['description']
+		);
+		self::assertSame(
+			'Enable this only after configuring a BCH receive wallet for the selected API key network in Manatee.',
+			$gateway->form_fields['enable_bch']['description']
+		);
+	}
+
+	public function testConnectionTestMarkerIsOnlyAcceptedForExplicitAction(): void
+	{
+		$gateway = new Manatee_Bitcoin_Gateway();
+		$method = new ReflectionMethod(Manatee_Bitcoin_Gateway::class, 'should_test_connection_after_save');
+		$method->setAccessible(true);
+
+		self::assertFalse($method->invoke($gateway));
+
+		$_POST[Manatee_Admin_Actions::SAVE_AND_TEST_FIELD] = '0';
+		self::assertFalse($method->invoke($gateway));
+
+		$_POST[Manatee_Admin_Actions::SAVE_AND_TEST_FIELD] = '1';
+		self::assertTrue($method->invoke($gateway));
+	}
+
 	public function testProcessPaymentCreatesBchPaymentAndStoresScope(): void
 	{
 		$GLOBALS['manatee_test_options']['woocommerce_manatee_bitcoin_settings'] = [

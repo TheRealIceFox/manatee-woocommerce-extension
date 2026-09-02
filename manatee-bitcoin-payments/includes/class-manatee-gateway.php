@@ -83,16 +83,17 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 				'desc_tip'    => true,
 			),
 			'enable_btc'             => array(
-				'title'   => __( 'Bitcoin (BTC)', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
-				'type'    => 'checkbox',
-				'label'   => __( 'Offer Bitcoin in the crypto checkout', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
-				'default' => 'yes',
+				'title'       => __( 'Bitcoin (BTC)', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
+				'type'        => 'checkbox',
+				'label'       => __( 'Offer Bitcoin in the crypto checkout', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
+				'description' => __( 'Enable this only after configuring a BTC receive wallet for the selected API key network in Manatee.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
+				'default'     => 'yes',
 			),
 			'enable_bch'             => array(
 				'title'       => __( 'Bitcoin Cash (BCH)', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
 				'type'        => 'checkbox',
 				'label'       => __( 'Offer Bitcoin Cash in the crypto checkout', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
-				'description' => __( 'Enable this only when BCH is available for the API key network and a BCH receive configuration exists in Manatee.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
+				'description' => __( 'Enable this only after configuring a BCH receive wallet for the selected API key network in Manatee.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
 				'default'     => 'no',
 			),
 			'connection_section'     => array(
@@ -127,7 +128,7 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 			'connection_test'        => array(
 				'title'       => __( 'Connection Test', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
 				'type'        => 'manatee_connection_test',
-				'description' => __( 'Save your API Base URL and API Key, then run a read-only request to /v1/usage.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
+				'description' => __( 'Saves all gateway settings first, then sends a read-only request to /v1/usage.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
 			),
 			'webhook_section'        => array(
 				'title'       => __( 'Webhook delivery', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
@@ -224,11 +225,6 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 		$field_key   = $this->get_field_key( $key );
 		$title       = isset( $data['title'] ) ? (string) $data['title'] : '';
 		$description = isset( $data['description'] ) ? (string) $data['description'] : '';
-		$test_url    = wp_nonce_url(
-			admin_url( 'admin-post.php?action=manatee_test_connection' ),
-			'manatee_test_connection'
-		);
-
 		ob_start();
 		?>
 		<tr valign="top">
@@ -236,9 +232,9 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 				<label for="<?php echo esc_attr( $field_key ); ?>"><?php echo esc_html( $title ); ?></label>
 			</th>
 			<td class="forminp">
-				<a id="<?php echo esc_attr( $field_key ); ?>" class="button" href="<?php echo esc_url( $test_url ); ?>">
-					<?php esc_html_e( 'Test API connection', 'manatee-bitcoin-payment-gateway-for-woocommerce' ); ?>
-				</a>
+				<button id="<?php echo esc_attr( $field_key ); ?>" class="button" type="submit" name="<?php echo esc_attr( Manatee_Admin_Actions::SAVE_AND_TEST_FIELD ); ?>" value="1">
+					<?php esc_html_e( 'Save and test API connection', 'manatee-bitcoin-payment-gateway-for-woocommerce' ); ?>
+				</button>
 				<p class="description"><?php echo esc_html( $description ); ?></p>
 			</td>
 		</tr>
@@ -252,18 +248,13 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 	public function generate_manatee_usage_overview_html( string $key, array $data ): string {
 		$field_key   = $this->get_field_key( $key );
 		$description = isset( $data['description'] ) ? (string) $data['description'] : '';
-		$test_url    = wp_nonce_url(
-			admin_url( 'admin-post.php?action=manatee_test_connection' ),
-			'manatee_test_connection'
-		);
-
 		$overview = new Manatee_Admin_Usage_Overview(
 			(string) $this->get_option( 'api_base_url', '' ),
 			(string) $this->get_option( 'api_key', '' ),
 			$this->manatee_logger
 		);
 
-		return $overview->render( $field_key, $description, $test_url );
+		return $overview->render( $field_key, $description );
 	}
 
 	/**
@@ -361,7 +352,27 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 			update_option( 'woocommerce_' . $this->id . '_settings', $settings );
 		}
 
+		// A valid save request may return false when no option value changed. The
+		// explicit connection test must still run with the persisted settings.
+		if ( $this->should_test_connection_after_save() ) {
+			Manatee_Admin_Actions::test_saved_connection();
+		}
+
 		return $saved;
+	}
+
+	/**
+	 * Check whether the merchant requested a connection test with this save.
+	 */
+	private function should_test_connection_after_save(): bool {
+		// WooCommerce verifies its settings nonce before calling process_admin_options().
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Nonce verification is owned by the WooCommerce settings handler.
+		$requested_action = isset( $_POST[ Manatee_Admin_Actions::SAVE_AND_TEST_FIELD ] )
+			? sanitize_text_field( wp_unslash( $_POST[ Manatee_Admin_Actions::SAVE_AND_TEST_FIELD ] ) )
+			: '';
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+
+		return '1' === $requested_action;
 	}
 
 	/**

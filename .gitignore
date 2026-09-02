@@ -1,6 +1,7 @@
 manatee-bitcoin-payments/vendor/
 manatee-bitcoin-payments/.phpunit.cache/
 manatee-bitcoin-payments/node_modules/
+tools/node_modules/
 manatee-bitcoin-payments/.phpcs-cache
 build/
 

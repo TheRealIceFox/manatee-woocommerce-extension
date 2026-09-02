@@ -10,6 +10,10 @@ const frontendDelayMs = Number.parseInt(process.env.MANATEE_SCREENSHOT_FRONTEND_
 const publicApiBaseUrl = process.env.MANATEE_SCREENSHOT_PUBLIC_API_BASE_URL || 'https://api.manatee-api.io';
 const publicWebhookUrl =
   process.env.MANATEE_SCREENSHOT_PUBLIC_WEBHOOK_URL || 'https://store.example.com/wp-json/manatee/v1/webhook';
+const expectedProductName =
+  process.env.MANATEE_SCREENSHOT_PRODUCT_NAME || 'Handmade Ceramic Pour-Over Set';
+const expectedCustomerLocation =
+  process.env.MANATEE_SCREENSHOT_CUSTOMER_LOCATION || '04109 Leipzig';
 
 const screenshots = [
   {
@@ -99,6 +103,57 @@ async function neutralizeGatewaySettings(page) {
   );
 }
 
+async function verifyCurrentGatewaySettings(page) {
+  await page.locator('#woocommerce_manatee_bitcoin_enable_btc').waitFor();
+  await page.locator('#woocommerce_manatee_bitcoin_enable_bch').waitFor();
+  await page.locator('#woocommerce_manatee_bitcoin_connection_test').waitFor();
+  await page.locator('.manatee-secret-toggle[aria-controls="woocommerce_manatee_bitcoin_api_key"]').waitFor();
+  await page.locator('.manatee-secret-toggle[aria-controls="woocommerce_manatee_bitcoin_webhook_secret"]').waitFor();
+}
+
+async function verifyAssetSelector(page) {
+  await page.locator('input[name="manatee_asset"][value="btc"]').waitFor();
+  await page.locator('input[name="manatee_asset"][value="bch"]').waitFor();
+  await page.getByText('Bitcoin Cash', { exact: true }).waitFor();
+}
+
+async function verifyCheckoutProduct(page) {
+  await page.getByText(expectedProductName, { exact: true }).waitFor();
+
+  const productImage = page.locator('.wc-block-components-order-summary-item__image img').first();
+  await productImage.waitFor();
+
+  const source = await productImage.getAttribute('src');
+  if (!source || source.includes('woocommerce-placeholder')) {
+    throw new Error('Checkout screenshot requires a non-placeholder product image.');
+  }
+}
+
+async function verifyCustomerLocation(page) {
+  await page.getByText(expectedCustomerLocation, { exact: false }).first().waitFor();
+}
+
+async function neutralizeOrderDetails(page) {
+  await page.evaluate(() => {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      if (!node.textContent) {
+        continue;
+      }
+
+      node.textContent = node.textContent.replace(/(?:\d{1,3}\.){3}\d{1,3}/g, '192.0.2.10');
+    }
+
+    for (const note of document.querySelectorAll('#woocommerce-order-notes li, ul.order_notes li')) {
+      if (note.textContent?.includes('failed to send')) {
+        note.remove();
+      }
+    }
+  });
+}
+
 await fs.mkdir(outputDir, { recursive: true });
 
 const browser = await chromium.launch();
@@ -131,6 +186,17 @@ for (const shot of screenshots) {
   }
   if (shot.file === 'screenshot-1.png') {
     await neutralizeGatewaySettings(page);
+    await verifyCurrentGatewaySettings(page);
+  }
+  if (shot.file === 'screenshot-2.png') {
+    await verifyAssetSelector(page);
+    await verifyCheckoutProduct(page);
+  }
+  if (['screenshot-2.png', 'screenshot-3.png', 'screenshot-4.png'].includes(shot.file)) {
+    await verifyCustomerLocation(page);
+  }
+  if (shot.file === 'screenshot-4.png') {
+    await neutralizeOrderDetails(page);
   }
   if (!shot.admin) {
     await hideAdminBar(page);

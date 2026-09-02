@@ -14,7 +14,7 @@ Accept non-custodial Bitcoin and Bitcoin Cash payments through one clear WooComm
 
 Manatee adds one "Pay with crypto" method to WooCommerce checkout. Within it, customers can choose Bitcoin (BTC) or Bitcoin Cash (BCH). The plugin creates an asset-scoped payment, shows the returned address, amount, wallet URI, and local QR code, then updates the order from signed webhook events.
 
-Manatee is non-custodial. The plugin does not hold customer funds, request wallet seeds or private keys, or run blockchain node logic inside WordPress. BCH availability depends on the asset scopes enabled by Manatee for the selected API key network; BCH is introduced through a staged testnet-first rollout.
+Manatee is non-custodial. The plugin does not hold customer funds, request wallet seeds or private keys, or run blockchain node logic inside WordPress. Bitcoin and Bitcoin Cash are available for testnet and mainnet payments; each asset requires a receive wallet configured for the selected API key network.
 
 The plugin is built for merchants and developers who want to accept supported on-chain crypto payments while keeping checkout, order metadata, and webhook handling inside WordPress.
 
@@ -70,11 +70,12 @@ Before accepting payments, configure the gateway in WooCommerce > Settings > Pay
 * Order Status When Detected: choose the status used when a transaction is seen but not fully confirmed.
 * Order Status When Confirmed: choose the fallback status used after confirmation if WooCommerce cannot complete the payment automatically.
 
-After saving the API Base URL and API Key, the settings header shows remaining monthly confirmed mainnet payments and active webhook monitors by network. "Refresh and test connection" sends a read-only `GET /v1/usage` request.
+The settings header shows remaining monthly confirmed mainnet payments and active webhook monitors by network. "Save, refresh and test connection" persists changed settings before sending a read-only `GET /v1/usage` request.
+The API Key and Webhook Secret fields include reveal controls so an authorized WooCommerce administrator can verify the entered values before saving.
 
 == Test mode ==
 
-Use Test mode with a testnet Manatee API key before going live. BCH must only be enabled when the BCH scope and receive configuration are available for that network.
+Use Test mode with a testnet Manatee API key before going live. Enable BTC or BCH only after configuring the corresponding receive wallet for that network in Manatee.
 
 When switching to Live mode, use a mainnet Manatee API key, review the webhook secret, confirm that the webhook URL is reachable from the public internet, and test a low-value payment before opening the payment method to customers.
 
@@ -130,7 +131,7 @@ Yes. The shared crypto method and BTC/BCH selector work in classic checkout and 
 
 == Screenshots ==
 
-1. Gateway settings with usage, environment, API credentials, assets, webhook secret, confirmations, and expiry.
+1. Gateway settings with usage, environment, protected API credentials, BTC/BCH controls, confirmations, and expiry.
 2. WooCommerce checkout showing the shared crypto method and asset selector.
 3. Customer payment screen with asset-specific address, amount, wallet URI, QR code, expiry, and status.
 4. WooCommerce order details showing Manatee payment metadata.
@@ -196,7 +197,8 @@ Privacy Policy: https://manatee-api.io/privacy-policy
 
 = 0.2.0 =
 
-Adds optional Bitcoin Cash support and a shared crypto checkout. Enable BCH only after configuring a BCH receive wallet for the selected network in Manatee.
+Adds Bitcoin Cash support and a shared BTC/BCH crypto checkout, with asset-specific receive-wallet and confirmation settings.
+Improves credential setup with reveal controls and connection tests that save changed gateway settings first.
 
 = 0.1.2 =
 

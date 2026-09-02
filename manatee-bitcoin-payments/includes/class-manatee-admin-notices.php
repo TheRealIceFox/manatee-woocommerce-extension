@@ -80,7 +80,7 @@ class Manatee_Admin_Notices {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$reason = isset( $_GET['manatee_connection_reason'] ) ? sanitize_key( wp_unslash( $_GET['manatee_connection_reason'] ) ) : '';
 		if ( 'missing_credentials' === $reason ) {
-			self::render_error( __( 'Manatee API connection test failed because API Base URL or API Key is missing. Save both settings first.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) );
+			self::render_error( __( 'Manatee API connection test failed because API Base URL or API Key is missing. Enter both values and try again.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) );
 			return;
 		}
 

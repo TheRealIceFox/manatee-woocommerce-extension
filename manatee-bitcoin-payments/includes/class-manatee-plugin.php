@@ -53,10 +53,10 @@ class Manatee_Plugin {
 			'class-manatee-qr-code.php',
 			'class-manatee-api-exception.php',
 			'class-manatee-api-client.php',
+			'class-manatee-admin-actions.php',
 			'class-manatee-admin-usage-overview.php',
 			'class-manatee-gateway.php',
 			'class-manatee-webhook-controller.php',
-			'class-manatee-admin-actions.php',
 			'class-manatee-admin-notices.php',
 		);
 
@@ -107,6 +107,44 @@ class Manatee_Plugin {
 			array(),
 			MANATEE_BTC_PAYMENTS_VERSION
 		);
+
+		if ( ! $this->is_gateway_settings_screen() ) {
+			return;
+		}
+
+		wp_enqueue_script(
+			'manatee-bitcoin-payments-admin',
+			MANATEE_BTC_PAYMENTS_URL . 'assets/js/admin.js',
+			array(),
+			MANATEE_BTC_PAYMENTS_VERSION,
+			true
+		);
+
+		wp_localize_script(
+			'manatee-bitcoin-payments-admin',
+			'manateeAdminSettings',
+			array(
+				'showApiKey'        => __( 'Show API key', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
+				'hideApiKey'        => __( 'Hide API key', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
+				'showWebhookSecret' => __( 'Show webhook secret', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
+				'hideWebhookSecret' => __( 'Hide webhook secret', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
+			)
+		);
+	}
+
+	/**
+	 * Check whether the current admin screen is the Manatee gateway settings.
+	 */
+	private function is_gateway_settings_screen(): bool {
+		// These read-only values only identify the current WooCommerce settings page.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '';
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$section = isset( $_GET['section'] ) ? sanitize_key( wp_unslash( $_GET['section'] ) ) : '';
+
+		return 'wc-settings' === $page && 'checkout' === $tab && 'manatee_bitcoin' === $section;
 	}
 
 	/**

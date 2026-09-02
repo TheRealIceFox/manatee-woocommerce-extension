@@ -44,6 +44,7 @@ jobs:
 
       - name: JavaScript syntax check
         run: |
+          node --check assets/js/admin.js
           node --check assets/js/blocks.js
           node --check assets/js/frontend.js
 

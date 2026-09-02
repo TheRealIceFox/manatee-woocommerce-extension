@@ -585,6 +585,7 @@ require_once __DIR__ . '/../includes/class-manatee-logger.php';
 require_once __DIR__ . '/../includes/class-manatee-assets.php';
 require_once __DIR__ . '/../includes/class-manatee-api-exception.php';
 require_once __DIR__ . '/../includes/class-manatee-api-client.php';
+require_once __DIR__ . '/../includes/class-manatee-admin-actions.php';
 require_once __DIR__ . '/../includes/class-manatee-admin-usage-overview.php';
 require_once __DIR__ . '/../includes/class-manatee-order-meta.php';
 require_once __DIR__ . '/../includes/class-manatee-qr-code.php';

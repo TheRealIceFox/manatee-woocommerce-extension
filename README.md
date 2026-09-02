@@ -94,13 +94,14 @@ After WordPress is available, activate WooCommerce and this plugin in the admin 
 
 * API Base URL
 * API Key
-* Enabled checkout assets (BTC and, where available, BCH)
+* Enabled checkout assets (BTC and BCH)
 * Webhook Secret
 * Webhook URL Override, if the automatically generated WordPress URL is not reachable by the API
 * Environment Mode, using a testnet API key for test mode and a mainnet API key for live mode
 * Asset-specific confirmation targets and order status mapping
 
-The settings page displays cached plan usage and active webhook monitors at the top. Use `Refresh and test connection` to run a read-only `GET /v1/usage` request immediately.
+The settings page displays cached plan usage and active webhook monitors at the top. Use `Save, refresh and test connection` to persist any changed settings before running a read-only `GET /v1/usage` request.
+The API key and webhook secret fields include reveal controls so an authorized WooCommerce administrator can verify the entered values before saving.
 
 When the Manatee API runs on the host or through the API test Docker stack with port `8080` published, use this API base URL inside WooCommerce:
 
@@ -194,6 +195,8 @@ Expected files:
 Capture them with Playwright from a configured local WooCommerce shop:
 
 ```sh
+npm --prefix tools install
+
 WC_BASE_URL=http://127.0.0.1:8181 \
 WC_ADMIN_USER=admin \
 WC_ADMIN_PASSWORD=password \

@@ -63,9 +63,8 @@ class Manatee_Admin_Usage_Overview {
 	 *
 	 * @param string $field_key   Generated WooCommerce field ID.
 	 * @param string $description Explanatory settings text.
-	 * @param string $test_url    Nonced connection-test URL.
 	 */
-	public function render( string $field_key, string $description, string $test_url ): string {
+	public function render( string $field_key, string $description ): string {
 		$usage = $this->get_usage();
 
 		ob_start();
@@ -73,16 +72,17 @@ class Manatee_Admin_Usage_Overview {
 		<tr valign="top" class="manatee-usage-overview-row">
 			<td colspan="2">
 				<div id="<?php echo esc_attr( $field_key ); ?>" class="manatee-usage-overview">
+					<input type="hidden" name="save" value="1" />
 					<div class="manatee-usage-overview__header">
 						<div>
 							<span class="manatee-usage-overview__eyebrow"><?php esc_html_e( 'Manatee account', 'manatee-bitcoin-payment-gateway-for-woocommerce' ); ?></span>
 							<h3><?php esc_html_e( 'Plan usage at a glance', 'manatee-bitcoin-payment-gateway-for-woocommerce' ); ?></h3>
 						</div>
-						<a class="button" href="<?php echo esc_url( $test_url ); ?>"><?php esc_html_e( 'Refresh and test connection', 'manatee-bitcoin-payment-gateway-for-woocommerce' ); ?></a>
+						<button class="button" type="submit" name="<?php echo esc_attr( Manatee_Admin_Actions::SAVE_AND_TEST_FIELD ); ?>" value="1"><?php esc_html_e( 'Save, refresh and test connection', 'manatee-bitcoin-payment-gateway-for-woocommerce' ); ?></button>
 					</div>
 
 					<?php if ( null === $usage ) : ?>
-						<p class="manatee-usage-overview__empty"><?php esc_html_e( 'Save a valid API Base URL and API Key to display current usage and limits.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ); ?></p>
+						<p class="manatee-usage-overview__empty"><?php esc_html_e( 'Enter a valid API Base URL and API Key, then save and test the connection to display current usage and limits.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ); ?></p>
 					<?php else : ?>
 						<?php $this->render_usage_cards( $usage ); ?>
 					<?php endif; ?>
