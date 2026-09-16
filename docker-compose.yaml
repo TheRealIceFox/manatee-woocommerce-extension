@@ -39,14 +39,15 @@ services:
       WORDPRESS_DB_PASSWORD: wordpress
       WORDPRESS_DB_NAME: wordpress
       WORDPRESS_DEBUG: "1"
+      # Change the WP_HOME and WP_SITEURL when using a cloudflare tunnel or local.
       WORDPRESS_CONFIG_EXTRA: |
         define('WP_DEBUG', true);
         define('WP_DEBUG_LOG', true);
         define('WP_DEBUG_DISPLAY', false);
         define('SCRIPT_DEBUG', true);
 
-        define('WP_HOME', 'https://woocommerce-test.qbit-dynamics.com');
-        define('WP_SITEURL', 'https://woocommerce-test.qbit-dynamics.com');
+        define('WP_HOME', 'http://localhost:8181');
+        define('WP_SITEURL', 'http://localhost:8181');
 
     volumes:
       - wc_wp_data:/var/www/html

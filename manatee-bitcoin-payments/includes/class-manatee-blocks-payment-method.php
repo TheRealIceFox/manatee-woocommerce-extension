@@ -62,7 +62,7 @@ class Manatee_Blocks_Payment_Method extends \Automattic\WooCommerce\Blocks\Payme
 	public function get_payment_method_data(): array {
 		return array(
 			'title'       => $this->gateway instanceof Manatee_Bitcoin_Gateway ? $this->gateway->title : __( 'Pay with crypto', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
-			'description' => $this->gateway instanceof Manatee_Bitcoin_Gateway ? wp_kses_post( $this->gateway->description ) : __( 'Choose Bitcoin or Bitcoin Cash.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
+			'description' => $this->gateway instanceof Manatee_Bitcoin_Gateway ? wp_kses_post( $this->gateway->description ) : __( 'Choose Bitcoin, Bitcoin Cash, or Monero.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
 			'assets'      => $this->get_enabled_asset_data(),
 			'chooseLabel' => __( 'Choose a cryptocurrency', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
 			'supports'    => $this->get_supported_features(),

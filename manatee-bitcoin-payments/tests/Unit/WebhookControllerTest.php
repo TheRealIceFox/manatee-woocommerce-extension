@@ -154,6 +154,35 @@ final class WebhookControllerTest extends TestCase
 		self::assertSame('Monero payment confirmed with 12 confirmations.', $order->get_notes()[1]);
 	}
 
+	public function testXmrWebhookUsesTheSeparateStagenetSecret(): void
+	{
+		$GLOBALS['manatee_test_options']['woocommerce_manatee_bitcoin_settings']['xmr_webhook_secret'] = 'xmr-webhook-secret';
+		$order = $this->orderWithPaymentId('pay_xmr_separate_secret');
+		$order->update_meta_data(Manatee_Order_Meta::PAYMENT_ASSET, 'xmr');
+		$order->update_meta_data(Manatee_Order_Meta::PAYMENT_NETWORK, 'stagenet');
+		$GLOBALS['manatee_test_orders'][$order->get_id()] = $order;
+		$payload = [
+			'type' => 'payment.detected',
+			'data' => [
+				'payment_id' => 'pay_xmr_separate_secret',
+				'order_id' => $order->get_id(),
+				'asset' => 'xmr',
+				'network' => 'stagenet',
+			],
+		];
+
+		$rejected = (new Manatee_Webhook_Controller())->handle(
+			$this->signedRequest($payload, 'webhook-secret', 'evt_xmr_wrong_secret')
+		);
+		$accepted = (new Manatee_Webhook_Controller())->handle(
+			$this->signedRequest($payload, 'xmr-webhook-secret', 'evt_xmr_right_secret')
+		);
+
+		self::assertSame(401, $rejected->get_status());
+		self::assertSame(200, $accepted->get_status());
+		self::assertSame('detected', $order->get_meta(Manatee_Order_Meta::PAYMENT_STATUS, true));
+	}
+
 	public function testWebhookCannotCrossAssetBoundary(): void
 	{
 		$order = $this->orderWithPaymentId('pay_123');
@@ -193,6 +222,30 @@ final class WebhookControllerTest extends TestCase
 			],
 			'webhook-secret',
 			'evt_bch_missing_asset'
+		));
+
+		self::assertSame(400, $response->get_status());
+		self::assertSame('', $order->get_meta(Manatee_Order_Meta::PAYMENT_STATUS, true));
+	}
+
+	public function testXmrWebhookRequiresAssetField(): void
+	{
+		$order = $this->orderWithPaymentId('pay_xmr_123');
+		$order->update_meta_data(Manatee_Order_Meta::PAYMENT_ASSET, 'xmr');
+		$order->update_meta_data(Manatee_Order_Meta::PAYMENT_NETWORK, 'stagenet');
+		$GLOBALS['manatee_test_orders'][$order->get_id()] = $order;
+
+		$response = (new Manatee_Webhook_Controller())->handle($this->signedRequest(
+			[
+				'type' => 'payment.detected',
+				'data' => [
+					'payment_id' => 'pay_xmr_123',
+					'order_id' => $order->get_id(),
+					'network' => 'stagenet',
+				],
+			],
+			'webhook-secret',
+			'evt_xmr_missing_asset'
 		));
 
 		self::assertSame(400, $response->get_status());

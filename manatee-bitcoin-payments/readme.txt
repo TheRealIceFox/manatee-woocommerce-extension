@@ -12,7 +12,7 @@ Accept non-custodial Bitcoin, Bitcoin Cash, and staged Monero payments through o
 
 == Description ==
 
-Manatee adds one "Pay with crypto" method to WooCommerce checkout. Within it, customers can choose Bitcoin (BTC), Bitcoin Cash (BCH), or Monero (XMR). The plugin creates an asset-scoped payment, shows the returned address, exact amount, wallet URI, and local QR code, then updates the order from signed webhook events. XMR is offered only on Stagenet after the configured API key reports a ready view-only receive wallet.
+Manatee adds one "Pay with crypto" method to WooCommerce checkout. Within it, customers can choose Bitcoin (BTC), Bitcoin Cash (BCH), or Monero (XMR). The plugin creates an asset-scoped payment, shows the returned address, exact amount, wallet URI, and local QR code, then updates the order from signed webhook events. Test mode combines BTC/BCH Testnet with XMR Stagenet, and XMR is offered only after its API key reports a ready view-only receive wallet.
 
 Manatee is non-custodial. The plugin does not hold customer funds, request wallet seeds or private keys, or run blockchain node logic inside WordPress. Bitcoin and Bitcoin Cash are available for testnet and mainnet payments. XMR is a Stagenet-only staged release; the plugin receives only readiness state, never an address or view key, before displaying it to customers.
 
@@ -22,12 +22,12 @@ The plugin is built for merchants and developers who want to accept supported on
 
 * One WooCommerce crypto payment method with a clear BTC/BCH/XMR selector.
 * Non-custodial flow: no wallet seed, private key, or hosted wallet custody is required by the plugin.
-* Test and live environment mode setting.
-* Shared network API key and webhook secret with separate BTC, BCH, and XMR confirmation settings.
+* Test mode with BTC/BCH Testnet and XMR Stagenet, plus a BTC/BCH-only live mode.
+* Separate optional XMR Stagenet credentials with local Regtest fallback to the shared key and secret.
 * Cached plan allowance and active webhook monitor overview at the top of settings.
 * Read-only API connection and usage refresh from the gateway settings screen.
 * Asset-specific customer payment screen with address, satoshi or exact piconero amount, wallet URI, local QR code, expiry, and automatic status polling.
-* XMR Stagenet is hidden until the selected API key has a configured, synchronized view-only receive wallet.
+* XMR Stagenet is hidden until its selected API key has a configured, synchronized view-only receive wallet.
 * Classic checkout and WooCommerce Checkout Blocks support.
 * Signed webhook verification with timestamp and event ID handling.
 * Automatic WooCommerce order updates after Manatee payment events.
@@ -38,7 +38,7 @@ The plugin is built for merchants and developers who want to accept supported on
 
 == How it works ==
 
-1. A customer selects "Pay with crypto" and chooses BTC, BCH, or a ready XMR Stagenet option.
+1. A customer selects "Pay with crypto" and chooses BTC, BCH, or a ready XMR option.
 2. The plugin sends the WooCommerce order total to Manatee as `fiat_amount` and `fiat_currency`.
 3. The plugin calls the matching `/v1/btc/payments`, `/v1/bch/payments`, or `/v1/xmr/payments` route.
 4. The customer sees asset-specific payment instructions on the order received page.
@@ -60,12 +60,14 @@ The plugin is built for merchants and developers who want to accept supported on
 
 Before accepting payments, configure the gateway in WooCommerce > Settings > Payments > Crypto via Manatee:
 
-* Environment Mode: choose Test, XMR Stagenet, or Live.
+* Environment Mode: choose Test for BTC/BCH Testnet plus XMR Stagenet, XMR Stagenet for the legacy XMR-only setup, or Live for BTC/BCH Mainnet.
 * API Base URL: use `https://api.manatee-api.io` unless Manatee support tells you otherwise.
-* API Key: enter the Manatee API key for the selected environment.
+* BTC/BCH API Key: enter the Testnet or Mainnet key for BTC and BCH.
+* XMR Stagenet API Key: in Test mode, enter the separate Stagenet key. Leave it empty only when all assets intentionally share one local Regtest key.
 * Bitcoin / Bitcoin Cash: choose which configured assets customers may use.
-* Monero: select XMR Stagenet and enable it only after the Manatee view-only receive wallet is configured and synchronized. The plugin checks readiness before offering XMR at checkout.
-* Webhook Secret: enter the secret used to verify Manatee webhook signatures.
+* Monero: enable it in Test mode only after the Manatee Stagenet view-only receive wallet is configured and synchronized. The plugin checks readiness before offering XMR at checkout.
+* BTC/BCH Webhook Secret: enter the secret used for Testnet or Mainnet events.
+* XMR Stagenet Webhook Secret: enter the Stagenet secret, or leave it empty to reuse the shared local Regtest secret.
 * Webhook URL Override: leave empty unless Manatee cannot reach the automatically generated WordPress REST endpoint.
 * BTC / BCH / XMR Confirmations Required: configure the confirmation target for each asset. XMR accepts 10–60 confirmations.
 * Payment Expiry Minutes: define how long new payment requests remain payable.
@@ -73,11 +75,11 @@ Before accepting payments, configure the gateway in WooCommerce > Settings > Pay
 * Order Status When Confirmed: choose the fallback status used after confirmation if WooCommerce cannot complete the payment automatically.
 
 The settings header shows remaining monthly confirmed mainnet payments and active webhook monitors by network. "Save, refresh and test connection" persists changed settings before sending a read-only `GET /v1/usage` request.
-The API Key and Webhook Secret fields include reveal controls so an authorized WooCommerce administrator can verify the entered values before saving.
+The API key and webhook secret fields include reveal controls so an authorized WooCommerce administrator can verify the entered values before saving.
 
 == Test mode ==
 
-Use Test mode with a testnet Manatee API key before going live. Enable BTC or BCH only after configuring the corresponding receive wallet for that network in Manatee. For XMR, select **XMR Stagenet**, use a Stagenet API key, and wait until the Manatee readiness check succeeds.
+Use Test mode with a Testnet Manatee API key for BTC/BCH and a Stagenet key for XMR. Enable each asset only after configuring its receive wallet and wait until the XMR readiness check succeeds. For local Regtest, the XMR key and secret fields may remain empty so all three assets reuse the database-re-scoped Regtest credential.
 
 When switching to Live mode, use a mainnet Manatee API key, review the webhook secret, confirm that the webhook URL is reachable from the public internet, and test a low-value payment before opening the payment method to customers.
 
@@ -93,7 +95,7 @@ No. Never enter a wallet seed or private key into this plugin.
 
 = Can I test payments before going live? =
 
-Yes. Configure Test mode with a testnet Manatee API key, then create a WooCommerce test order and verify that payment instructions and webhook updates work.
+Yes. Configure Test mode with a Testnet key for BTC/BCH and a Stagenet key for XMR. In local Regtest, all three can reuse one database-re-scoped key.
 
 = Why does checkout say that crypto payments are temporarily at capacity? =
 
@@ -129,7 +131,7 @@ Yes. The plugin declares WooCommerce custom order tables compatibility and uses 
 
 = Does this plugin support Checkout Blocks? =
 
-Yes. The shared crypto method and BTC/BCH/XMR selector work in classic checkout and WooCommerce Checkout Blocks. XMR appears only when its Stagenet readiness check succeeds.
+Yes. The shared crypto method and BTC/BCH/XMR selector work in classic checkout and WooCommerce Checkout Blocks. XMR appears in Test mode only when its Stagenet or local Regtest readiness check succeeds.
 
 == Screenshots ==
 
@@ -164,7 +166,7 @@ Privacy Policy: https://manatee-api.io/privacy-policy
 = 0.3.0 =
 
 * Added staged XMR Stagenet checkout, payment creation, `monero:` QR wallet links, exact piconero formatting, cancellation, polling, and signed webhook handling.
-* Added XMR wallet readiness checks so XMR is hidden until the selected Stagenet API key has a configured, synchronized receive wallet.
+* Added XMR wallet readiness checks so XMR is hidden until the selected Stagenet or local Regtest API key has a configured, synchronized receive wallet.
 * Added XMR-specific confirmation controls and documentation.
 
 = 0.2.0 =
@@ -205,7 +207,7 @@ Privacy Policy: https://manatee-api.io/privacy-policy
 
 = 0.3.0 =
 
-Adds staged Monero (XMR) support for Stagenet only. Configure an XMR view-only receive wallet in Manatee, select XMR Stagenet in WooCommerce, and enable XMR after the readiness check succeeds.
+Adds staged Monero (XMR) support. Test mode can present BTC/BCH Testnet and XMR Stagenet together with separate network-scoped credentials; local Regtest may reuse one credential.
 
 = 0.2.0 =
 

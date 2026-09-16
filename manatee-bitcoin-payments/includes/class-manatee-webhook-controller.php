@@ -181,10 +181,10 @@ class Manatee_Webhook_Controller {
 	}
 
 	private function is_signature_valid( WP_REST_Request $request, string $raw_body ): bool {
-		$secret = isset( $this->settings['webhook_secret'] ) ? (string) $this->settings['webhook_secret'] : '';
+		$secrets = $this->get_webhook_secrets( $raw_body );
 
-		if ( '' === $secret ) {
-			$this->logger->error( 'Manatee webhook rejected because webhook_secret is not configured.' );
+		if ( empty( $secrets ) ) {
+			$this->logger->error( 'Manatee webhook rejected because no webhook secret is configured.' );
 			return false;
 		}
 
@@ -192,13 +192,53 @@ class Manatee_Webhook_Controller {
 		$signature = trim( (string) $request->get_header( 'x-manatee-signature' ) );
 
 		if ( '' !== $timestamp || '' !== $signature ) {
-			return '' !== $timestamp
-				&& '' !== $signature
-				&& $this->is_timestamped_signature_valid( $secret, $signature, $timestamp, $raw_body );
+			if ( '' === $timestamp || '' === $signature ) {
+				return false;
+			}
+
+			foreach ( $secrets as $secret ) {
+				if ( $this->is_timestamped_signature_valid( $secret, $signature, $timestamp, $raw_body ) ) {
+					return true;
+				}
+			}
+
+			return false;
 		}
 
 		$legacy_signature = trim( (string) $request->get_header( 'x-signature' ) );
-		return $this->is_body_signature_valid( $secret, $legacy_signature, $raw_body );
+		foreach ( $secrets as $secret ) {
+			if ( $this->is_body_signature_valid( $secret, $legacy_signature, $raw_body ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Select the network-scoped webhook secret from the untrusted payload. The
+	 * selected secret still has to authenticate the complete raw body before any
+	 * payload value is used for order lookup or mutation.
+	 *
+	 * @return array<int,string>
+	 */
+	private function get_webhook_secrets( string $raw_body ): array {
+		$event = json_decode( $raw_body, true );
+		$asset = is_array( $event ) && isset( $event['data'] ) && is_array( $event['data'] )
+			? sanitize_key( (string) ( $event['data']['asset'] ?? '' ) )
+			: '';
+		$default_secret = trim( (string) ( $this->settings['webhook_secret'] ?? '' ) );
+
+		if ( Manatee_Assets::XMR !== $asset ) {
+			return '' === $default_secret ? array() : array( $default_secret );
+		}
+
+		$xmr_secret = trim( (string) ( $this->settings['xmr_webhook_secret'] ?? '' ) );
+		if ( '' === $xmr_secret ) {
+			$xmr_secret = $default_secret;
+		}
+
+		return '' === $xmr_secret ? array() : array( $xmr_secret );
 	}
 
 	private function is_timestamped_signature_valid( string $secret, string $signature, string $timestamp, string $raw_body ): bool {
@@ -270,7 +310,7 @@ class Manatee_Webhook_Controller {
 		$stored_asset = Manatee_Order_Meta::get_asset( $order );
 		$event_asset  = isset( $data['asset'] ) ? sanitize_key( (string) $data['asset'] ) : '';
 
-		if ( '' === $event_asset && Manatee_Assets::BCH === $stored_asset ) {
+		if ( '' === $event_asset && in_array( $stored_asset, array( Manatee_Assets::BCH, Manatee_Assets::XMR ), true ) ) {
 			return new WP_REST_Response( array( 'message' => __( 'Webhook asset is missing.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) ), 400 );
 		}
 
