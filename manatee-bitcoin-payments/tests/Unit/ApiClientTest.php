@@ -90,6 +90,38 @@ final class ApiClientTest extends TestCase
 			->create_payment_intent(['amount_sats' => 10000], 'idem-bch', 'bch');
 	}
 
+	public function testXmrPaymentOperationsUseXmrRoutesAndAtomicAmounts(): void
+	{
+		$GLOBALS['manatee_test_http_response']['body'] = json_encode([
+			'id' => 'pay_xmr_123',
+			'asset' => 'xmr',
+			'network' => 'stagenet',
+			'address' => '5AmoneroAddress',
+			'amount_atomic' => '9007199254740993',
+			'atomic_unit' => 'piconero',
+		], JSON_THROW_ON_ERROR);
+		$client = new Manatee_API_Client('https://api.example.test', 'api-secret', new Manatee_Logger(true));
+
+		$result = $client->create_payment_intent(['fiat_amount' => '51.00', 'fiat_currency' => 'EUR'], 'idem-xmr', 'xmr');
+		$client->get_payment_intent('pay_xmr_123', 'xmr');
+		$client->cancel_payment_intent('pay_xmr_123', 'xmr');
+
+		self::assertSame('9007199254740993', $result['amount_atomic']);
+		self::assertSame('https://api.example.test/v1/xmr/payments', $GLOBALS['manatee_test_http_requests'][0]['url']);
+		self::assertSame('https://api.example.test/v1/xmr/payments/pay_xmr_123', $GLOBALS['manatee_test_http_requests'][1]['url']);
+		self::assertSame('https://api.example.test/v1/xmr/payments/pay_xmr_123/cancel', $GLOBALS['manatee_test_http_requests'][2]['url']);
+	}
+
+	public function testXmrWalletStatusUsesItsReadinessEndpoint(): void
+	{
+		$GLOBALS['manatee_test_http_response']['body'] = '{"asset":"xmr","network":"stagenet","configured":true,"ready":true}';
+		$status = (new Manatee_API_Client('https://api.example.test', 'api-secret', new Manatee_Logger(true)))->get_xmr_receive_wallet_status();
+
+		self::assertTrue($status['configured']);
+		self::assertTrue($status['ready']);
+		self::assertSame('https://api.example.test/v1/xmr/receive-wallet-status', $GLOBALS['manatee_test_http_requests'][0]['url']);
+	}
+
 	public function testBchCreateRejectsResponseWithoutNetworkScope(): void
 	{
 		$GLOBALS['manatee_test_http_response']['body'] = json_encode([
@@ -124,7 +156,7 @@ final class ApiClientTest extends TestCase
 		$this->expectException(InvalidArgumentException::class);
 
 		(new Manatee_API_Client('https://api.example.test', 'api-secret', new Manatee_Logger(true)))
-			->get_payment_intent('pay_123', 'xmr');
+			->get_payment_intent('pay_123', 'eth');
 	}
 
 	public function testConnectionUsesUsageEndpoint(): void

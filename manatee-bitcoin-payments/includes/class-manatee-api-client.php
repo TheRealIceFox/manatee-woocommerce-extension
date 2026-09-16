@@ -41,13 +41,16 @@ class Manatee_API_Client {
 
 		$data = $this->handle_response( $response, 'create_payment', $endpoint_path );
 
+		$amount_field = Manatee_Assets::XMR === $asset ? 'amount_atomic' : 'amount_sats';
 		if (
-			! isset( $data['id'], $data['address'], $data['amount_sats'] )
+			! isset( $data['id'], $data['address'], $data[ $amount_field ] )
 			|| ! is_string( $data['id'] )
 			|| '' === trim( $data['id'] )
 			|| ! is_string( $data['address'] )
 			|| '' === trim( $data['address'] )
-			|| ! $this->is_positive_integer( $data['amount_sats'] )
+			|| ( Manatee_Assets::XMR === $asset && ! is_string( $data[ $amount_field ] ) )
+			|| ! $this->is_positive_integer( $data[ $amount_field ] )
+			|| ( Manatee_Assets::XMR === $asset && ( ! isset( $data['atomic_unit'] ) || 'piconero' !== $data['atomic_unit'] ) )
 		) {
 			throw new RuntimeException( 'Manatee API response did not include a payment id, address, or amount.' );
 		}
@@ -59,18 +62,18 @@ class Manatee_API_Client {
 		if ( '' !== $response_asset && $asset !== $response_asset ) {
 			throw new RuntimeException( 'Manatee API response asset did not match the requested asset.' );
 		}
-		if ( Manatee_Assets::BCH === $asset && '' === $response_asset ) {
-			throw new RuntimeException( 'Manatee BCH API response did not include an asset.' );
+		if ( in_array( $asset, array( Manatee_Assets::BCH, Manatee_Assets::XMR ), true ) && '' === $response_asset ) {
+			throw new RuntimeException( 'Manatee scoped API response did not include an asset.' );
 		}
 
 		if ( isset( $data['network'] ) && ! is_string( $data['network'] ) ) {
 			throw new RuntimeException( 'Manatee API response included an invalid network.' );
 		}
 		$response_network = isset( $data['network'] ) ? sanitize_key( $data['network'] ) : '';
-		if ( Manatee_Assets::BCH === $asset && '' === $response_network ) {
-			throw new RuntimeException( 'Manatee BCH API response did not include a network.' );
+		if ( in_array( $asset, array( Manatee_Assets::BCH, Manatee_Assets::XMR ), true ) && '' === $response_network ) {
+			throw new RuntimeException( 'Manatee scoped API response did not include a network.' );
 		}
-		if ( '' !== $response_network && ! in_array( $response_network, array( 'mainnet', 'testnet', 'regtest' ), true ) ) {
+		if ( '' !== $response_network && ! in_array( $response_network, array( 'mainnet', 'testnet', 'stagenet', 'regtest' ), true ) ) {
 			throw new RuntimeException( 'Manatee API response included an unsupported network.' );
 		}
 
@@ -146,6 +149,37 @@ class Manatee_API_Client {
 		);
 
 		return $this->handle_response( $response, 'get_usage', $endpoint_path );
+	}
+
+	/**
+	 * Return the non-sensitive XMR wallet readiness for this API-key scope.
+	 *
+	 * @throws RuntimeException When the request fails or the response is malformed.
+	 */
+	public function get_xmr_receive_wallet_status(): array {
+		$endpoint_path = '/v1/xmr/receive-wallet-status';
+		$response      = wp_remote_get(
+			$this->build_url( $endpoint_path ),
+			array(
+				'timeout' => 10,
+				'headers' => array(
+					'Authorization' => 'Bearer ' . $this->api_key,
+				),
+			)
+		);
+		$data          = $this->handle_response( $response, 'get_xmr_receive_wallet_status', $endpoint_path );
+
+		if (
+			! isset( $data['asset'], $data['network'], $data['configured'], $data['ready'] )
+			|| Manatee_Assets::XMR !== sanitize_key( (string) $data['asset'] )
+			|| ! is_string( $data['network'] )
+			|| ! is_bool( $data['configured'] )
+			|| ! is_bool( $data['ready'] )
+		) {
+			throw new RuntimeException( 'Manatee API returned invalid XMR wallet status.' );
+		}
+
+		return $data;
 	}
 
 	private function require_supported_asset( string $asset ): string {

@@ -105,6 +105,55 @@ final class WebhookControllerTest extends TestCase
 		self::assertSame(['Bitcoin Cash payment detected. TXID: bch_tx_123'], $order->get_notes());
 	}
 
+	public function testXmrDetectedAndConfirmedWebhooksUpdateOnlyTheMatchingOrder(): void
+	{
+		$order = $this->orderWithPaymentId('pay_xmr_123');
+		$order->update_meta_data(Manatee_Order_Meta::PAYMENT_ASSET, 'xmr');
+		$order->update_meta_data(Manatee_Order_Meta::PAYMENT_NETWORK, 'stagenet');
+		$GLOBALS['manatee_test_orders'][$order->get_id()] = $order;
+		$controller = new Manatee_Webhook_Controller();
+
+		$detected = $controller->handle($this->signedRequest(
+			[
+				'type' => 'payment.detected',
+				'data' => [
+					'payment_id' => 'pay_xmr_123',
+					'order_id' => $order->get_id(),
+					'asset' => 'xmr',
+					'network' => 'stagenet',
+					'txid' => 'xmr_tx_detected',
+					'confirmations' => 1,
+				],
+			],
+			'webhook-secret',
+			'evt_xmr_detected'
+		));
+		self::assertSame(200, $detected->get_status());
+		self::assertSame('detected', $order->get_meta(Manatee_Order_Meta::PAYMENT_STATUS, true));
+		self::assertSame(['Monero payment detected. TXID: xmr_tx_detected'], $order->get_notes());
+
+		$confirmed = $controller->handle($this->signedRequest(
+			[
+				'type' => 'payment.confirmed',
+				'data' => [
+					'payment_id' => 'pay_xmr_123',
+					'order_id' => $order->get_id(),
+					'asset' => 'xmr',
+					'network' => 'stagenet',
+					'txid' => 'xmr_tx_confirmed',
+					'confirmations' => 12,
+				],
+			],
+			'webhook-secret',
+			'evt_xmr_confirmed'
+		));
+		self::assertSame(200, $confirmed->get_status());
+		self::assertSame('confirmed', $order->get_meta(Manatee_Order_Meta::PAYMENT_STATUS, true));
+		self::assertSame(12, $order->get_meta(Manatee_Order_Meta::CONFIRMATIONS, true));
+		self::assertTrue($order->was_payment_completed());
+		self::assertSame('Monero payment confirmed with 12 confirmations.', $order->get_notes()[1]);
+	}
+
 	public function testWebhookCannotCrossAssetBoundary(): void
 	{
 		$order = $this->orderWithPaymentId('pay_123');

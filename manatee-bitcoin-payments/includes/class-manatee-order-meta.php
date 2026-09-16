@@ -12,6 +12,8 @@ class Manatee_Order_Meta {
 	public const BITCOIN_ADDRESS   = '_manatee_bitcoin_address';
 	public const PAYMENT_ADDRESS   = self::BITCOIN_ADDRESS;
 	public const AMOUNT_SATS       = '_manatee_amount_sats';
+	public const AMOUNT_ATOMIC     = '_manatee_amount_atomic';
+	public const ATOMIC_UNIT       = '_manatee_atomic_unit';
 	public const PAYMENT_ASSET     = '_manatee_payment_asset';
 	public const PAYMENT_NETWORK   = '_manatee_payment_network';
 	public const PAYMENT_STATUS    = '_manatee_payment_status';
@@ -43,12 +45,21 @@ class Manatee_Order_Meta {
 			$order->update_meta_data( self::BITCOIN_ADDRESS, sanitize_text_field( (string) $intent['bitcoin_address'] ) );
 		}
 
-		if ( isset( $intent['amount_sats'] ) ) {
+		if ( Manatee_Assets::XMR !== Manatee_Assets::normalize( $requested_asset ) && isset( $intent['amount_sats'] ) ) {
 			$order->update_meta_data( self::AMOUNT_SATS, absint( $intent['amount_sats'] ) );
+		}
+		if ( Manatee_Assets::XMR === Manatee_Assets::normalize( $requested_asset ) && isset( $intent['amount_atomic'] ) ) {
+			$amount_atomic = trim( (string) $intent['amount_atomic'] );
+			if ( 1 === preg_match( '/^[1-9][0-9]*$/', $amount_atomic ) ) {
+				$order->update_meta_data( self::AMOUNT_ATOMIC, $amount_atomic );
+			}
 		}
 
 		$asset = isset( $intent['asset'] ) ? (string) $intent['asset'] : $requested_asset;
 		$order->update_meta_data( self::PAYMENT_ASSET, Manatee_Assets::normalize( $asset, Manatee_Assets::normalize( $requested_asset ) ) );
+		if ( Manatee_Assets::XMR === Manatee_Assets::normalize( $asset, Manatee_Assets::normalize( $requested_asset ) ) ) {
+			$order->update_meta_data( self::ATOMIC_UNIT, 'piconero' );
+		}
 
 		if ( isset( $intent['network'] ) ) {
 			$order->update_meta_data( self::PAYMENT_NETWORK, sanitize_key( (string) $intent['network'] ) );

@@ -1,6 +1,6 @@
 # Manatee Crypto Payments for WooCommerce
 
-This repository contains the WooCommerce extension for accepting Bitcoin (BTC) and Bitcoin Cash (BCH) payments through Manatee.
+This repository contains the WooCommerce extension for accepting Bitcoin (BTC), Bitcoin Cash (BCH), and staged Monero (XMR) payments through Manatee.
 
 The distributable WordPress plugin lives in `manatee-bitcoin-payments/`. Repository-level files such as Docker, CI, and development documentation live in this root directory.
 
@@ -32,10 +32,10 @@ The plugin adds a WooCommerce payment gateway with ID `manatee_bitcoin`.
 
 Checkout flow:
 
-1. The customer selects the shared **Pay with crypto** method and chooses BTC or BCH.
-2. The plugin creates an asset-scoped payment through `POST /v1/btc/payments` or `POST /v1/bch/payments`.
+1. The customer selects the shared **Pay with crypto** method and chooses BTC, BCH, or ready XMR Stagenet.
+2. The plugin creates an asset-scoped payment through `POST /v1/btc/payments`, `POST /v1/bch/payments`, or `POST /v1/xmr/payments`.
 3. The plugin sends the WooCommerce order total as `fiat_amount` and `fiat_currency` to Manatee.
-4. The returned asset, network, payment ID, address, satoshi amount, pricing metadata, status, expiry, and environment mode are stored through WooCommerce CRUD metadata.
+4. The returned asset, network, payment ID, address, exact atomic amount, pricing metadata, status, expiry, and environment mode are stored through WooCommerce CRUD metadata. BTC/BCH use satoshis; XMR uses piconero strings.
 5. The order is moved to `on-hold`, stock is reduced once, and the cart is emptied.
 6. The order received page shows asset-specific payment instructions, wallet URI, local QR code, status, amount, address, and expiry.
 7. Webhooks update the order asynchronously.
@@ -45,7 +45,7 @@ Checkout flow:
 
 * `Manatee_Plugin` bootstraps includes, gateway registration, REST routes, translations, and frontend/admin assets.
 * `Manatee_Bitcoin_Gateway` owns WooCommerce settings, checkout payment processing, payment instructions, and WooCommerce cancellation sync.
-* `Manatee_Assets` centralizes supported asset labels, API paths, and wallet URI schemes.
+* `Manatee_Assets` centralizes supported asset labels, API paths, exact atomic formatting, and wallet URI schemes.
 * `Manatee_Blocks_Payment_Method` registers the Manatee payment method for WooCommerce Checkout Blocks.
 * `Manatee_Admin_Actions` handles admin-only actions such as the read-only API connection test.
 * `Manatee_Admin_Usage_Overview` isolates cached account usage retrieval and settings rendering from checkout processing.
@@ -74,7 +74,7 @@ The HMAC SHA256 signature is calculated over `X-Manatee-Timestamp + "." + raw re
 
 The legacy `X-Event-ID`, `X-Event-Type`, and body-only `X-Signature` headers are still accepted temporarily for backwards compatibility, but only when the timestamped signature headers are absent.
 
-The plugin rejects missing secrets, invalid signatures, invalid JSON, and missing required fields before order mutation. Asset and network data must match the stored order scope, preventing a BCH event from mutating a BTC order or vice versa. Unknown but correctly signed events return `200 ignored` without changing an order. Duplicate event IDs return `200` without duplicate notes or state changes.
+The plugin rejects missing secrets, invalid signatures, invalid JSON, and missing required fields before order mutation. Asset and network data must match the stored order scope, preventing a BCH or XMR event from mutating a different asset's order. Unknown but correctly signed events return `200 ignored` without changing an order. Duplicate event IDs return `200` without duplicate notes or state changes.
 
 ## Local Development
 
@@ -94,10 +94,10 @@ After WordPress is available, activate WooCommerce and this plugin in the admin 
 
 * API Base URL
 * API Key
-* Enabled checkout assets (BTC and BCH)
+* Enabled checkout assets (BTC/BCH for test or live mode; XMR for Stagenet mode)
 * Webhook Secret
 * Webhook URL Override, if the automatically generated WordPress URL is not reachable by the API
-* Environment Mode, using a testnet API key for test mode and a mainnet API key for live mode
+* Environment Mode, using a testnet API key for BTC/BCH test mode, a Stagenet API key for XMR, and a mainnet API key for BTC/BCH live mode
 * Asset-specific confirmation targets and order status mapping
 
 The settings page displays cached plan usage and active webhook monitors at the top. Use `Save, refresh and test connection` to persist any changed settings before running a read-only `GET /v1/usage` request.
@@ -138,7 +138,7 @@ node --check assets/js/blocks.js
 node --check assets/js/frontend.js
 ```
 
-The PHPUnit suite covers BTC and BCH API routing, wallet URIs, asset-specific confirmations, pending payment cancellation, usage caching, order-key-protected status polling, order metadata, log redaction, and hardened webhook behavior including asset/network isolation.
+The PHPUnit suite covers BTC, BCH, and XMR API routing, wallet URIs, exact XMR atomic formatting, asset-specific confirmations, XMR readiness gating, pending payment cancellation, usage caching, order-key-protected status polling, order metadata, log redaction, and hardened webhook behavior including asset/network isolation.
 
 ## CI
 
@@ -207,7 +207,7 @@ node tools/capture-wordpress-org-screenshots.mjs
 
 ## Checkout Blocks
 
-`assets/js/blocks.js` and `Manatee_Blocks_Payment_Method` register the shared Manatee payment method for WooCommerce Checkout Blocks. The selected asset is sent as payment method data and handled by the same server-side gateway (`manatee_bitcoin`) as classic checkout.
+`assets/js/blocks.js` and `Manatee_Blocks_Payment_Method` register the shared Manatee payment method for WooCommerce Checkout Blocks. The selected asset is sent as payment method data and handled by the same server-side gateway (`manatee_bitcoin`) as classic checkout. XMR is included only after the selected Stagenet API key reports a configured, synchronized view-only receive wallet.
 
 Before a WordPress.org submission, verify both classic checkout and Checkout Blocks against a real WooCommerce test shop.
 

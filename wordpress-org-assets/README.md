@@ -4,9 +4,9 @@ This directory is the staging area for WordPress.org plugin directory screenshot
 
 Expected screenshot files:
 
-1. `screenshot-1.png` - Gateway settings with usage overview, environment mode, BTC/BCH controls, protected credentials, confirmation settings, expiry, and connection test.
-2. `screenshot-2.png` - WooCommerce checkout showing the shared Manatee crypto method and BTC/BCH selector.
-3. `screenshot-3.png` - Customer payment screen with asset-specific address, combined satoshi/coin amount, wallet URI button, local QR code, localized expiry, and status.
+1. `screenshot-1.png` - Gateway settings with usage overview, environment mode, BTC/BCH/XMR controls, protected credentials, confirmation settings, expiry, and connection test.
+2. `screenshot-2.png` - WooCommerce checkout showing the shared Manatee crypto method and BTC/BCH/XMR selector when the configured Stagenet XMR wallet is ready.
+3. `screenshot-3.png` - Customer payment screen with asset-specific address, satoshi or piconero/coin amount, wallet URI button, local QR code, localized expiry, and status.
 4. `screenshot-4.png` - WooCommerce order details showing Manatee payment metadata.
 5. `screenshot-5.png` - WooCommerce logs and status feedback for Manatee API and webhook events.
 

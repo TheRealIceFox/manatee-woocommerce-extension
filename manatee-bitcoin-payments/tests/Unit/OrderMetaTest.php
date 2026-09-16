@@ -42,6 +42,25 @@ final class OrderMetaTest extends TestCase
 		self::assertSame('bchtest:qexample', $order->get_meta(Manatee_Order_Meta::PAYMENT_ADDRESS, true));
 	}
 
+	public function testXmrAtomicAmountIsPersistedWithoutSatoshiConversion(): void
+	{
+		$order = new WC_Order();
+
+		Manatee_Order_Meta::set_payment_intent($order, [
+			'id' => 'pay_xmr_123',
+			'asset' => 'xmr',
+			'network' => 'stagenet',
+			'address' => '5AmoneroAddress',
+			'amount_atomic' => '9007199254740993',
+			'atomic_unit' => 'piconero',
+		], 'xmr');
+
+		self::assertSame('xmr', Manatee_Order_Meta::get_asset($order));
+		self::assertSame('9007199254740993', $order->get_meta(Manatee_Order_Meta::AMOUNT_ATOMIC, true));
+		self::assertSame('piconero', $order->get_meta(Manatee_Order_Meta::ATOMIC_UNIT, true));
+		self::assertSame('', $order->get_meta(Manatee_Order_Meta::AMOUNT_SATS, true));
+	}
+
 	public function testCheckoutContextIsPersistedToWooOrderMeta(): void
 	{
 		$order = new WC_Order();

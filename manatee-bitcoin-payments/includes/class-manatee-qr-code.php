@@ -17,6 +17,7 @@ class Manatee_QR_Code {
 		3 => 55,
 		4 => 80,
 		5 => 108,
+		6 => 136,
 	);
 
 	private const ECC_CODEWORDS_L = array(
@@ -25,6 +26,20 @@ class Manatee_QR_Code {
 		3 => 15,
 		4 => 20,
 		5 => 26,
+		6 => 18,
+	);
+
+	/*
+	 * Version 6-L is the first supported version with two Reed-Solomon blocks.
+	 * It fits a full 95-character Monero address URI (up to 134 bytes).
+	 */
+	private const BLOCKS_L = array(
+		1 => 1,
+		2 => 1,
+		3 => 1,
+		4 => 1,
+		5 => 1,
+		6 => 2,
 	);
 
 	/**
@@ -55,7 +70,7 @@ class Manatee_QR_Code {
 	}
 
 	/**
-	 * Create a QR matrix. Supports byte-mode QR versions 1-5, error correction level L.
+	 * Create a QR matrix. Supports byte-mode QR versions 1-6, error correction level L.
 	 *
 	 * @return array<int,array<int,bool>>
 	 */
@@ -68,10 +83,7 @@ class Manatee_QR_Code {
 		}
 
 		$data_codewords = self::build_data_codewords( $bytes, self::DATA_CODEWORDS_L[ $version ] );
-		$codewords      = array_merge(
-			$data_codewords,
-			self::reed_solomon_remainder( $data_codewords, self::ECC_CODEWORDS_L[ $version ] )
-		);
+		$codewords      = self::interleave_codewords( $data_codewords, $version );
 
 		$size     = 21 + 4 * ( $version - 1 );
 		$matrix   = array_fill( 0, $size, array_fill( 0, $size, false ) );
@@ -131,6 +143,39 @@ class Manatee_QR_Code {
 		}
 
 		return $codewords;
+	}
+
+	/**
+	 * Add Reed-Solomon correction words and interleave QR blocks.
+	 *
+	 * @param array<int,int> $data_codewords
+	 * @return array<int,int>
+	 */
+	private static function interleave_codewords( array $data_codewords, int $version ): array {
+		$blocks          = self::BLOCKS_L[ $version ];
+		$block_data_size = intdiv( count( $data_codewords ), $blocks );
+		$data_blocks     = array();
+		$error_blocks    = array();
+
+		for ( $block = 0; $block < $blocks; $block++ ) {
+			$data_blocks[]  = array_slice( $data_codewords, $block * $block_data_size, $block_data_size );
+			$error_blocks[] = self::reed_solomon_remainder( $data_blocks[ $block ], self::ECC_CODEWORDS_L[ $version ] );
+		}
+
+		$interleaved = array();
+		for ( $offset = 0; $offset < $block_data_size; $offset++ ) {
+			for ( $block = 0; $block < $blocks; $block++ ) {
+				$interleaved[] = $data_blocks[ $block ][ $offset ];
+			}
+		}
+
+		for ( $offset = 0; $offset < self::ECC_CODEWORDS_L[ $version ]; $offset++ ) {
+			for ( $block = 0; $block < $blocks; $block++ ) {
+				$interleaved[] = $error_blocks[ $block ][ $offset ];
+			}
+		}
+
+		return $interleaved;
 	}
 
 	/**

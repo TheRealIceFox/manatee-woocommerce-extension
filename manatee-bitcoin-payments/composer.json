@@ -1,6 +1,6 @@
 {
   "name": "manatee/manatee-bitcoin-payments",
-  "description": "WooCommerce payment gateway for Manatee Bitcoin and Bitcoin Cash payments.",
+  "description": "WooCommerce payment gateway for Manatee Bitcoin, Bitcoin Cash, and staged Monero payments.",
   "type": "wordpress-plugin",
   "license": "GPL-2.0-or-later",
   "require": {
