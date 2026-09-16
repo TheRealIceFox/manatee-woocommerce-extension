@@ -102,7 +102,7 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 				'title'       => __( 'Monero (XMR)', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
 				'type'        => 'checkbox',
 				'label'       => __( 'Offer Monero in the crypto checkout', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
-				'description' => __( 'Test mode offers XMR on Stagenet. Customers see XMR only when the XMR API key has a configured, synchronized view-only receive wallet in Manatee.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
+				'description' => __( 'Test mode offers XMR on Stagenet. Customers see XMR only when the XMR API key has a configured, synchronized XMR view-only receive wallet in Manatee.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
 				'default'     => 'no',
 			),
 			'connection_section'     => array(
