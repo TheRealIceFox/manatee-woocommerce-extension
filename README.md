@@ -115,13 +115,16 @@ For local end-to-end testing with the Manatee API running on the host, configure
 the webhook override as:
 
 ```text
-http://127.0.0.1:8181/wp-json/manatee/v1/webhook
+http://127.0.0.1:8181/index.php?rest_route=/manatee/v1/webhook
 ```
 
 This override is sent to the host-run Manatee API as `webhook_url`. It must
 still point to this WooCommerce webhook endpoint; it only changes the
 externally reachable host name. Use `host.docker.internal` instead of
 `127.0.0.1` only when the webhook worker itself runs in Docker.
+The bundled local stack uses plain permalinks. With pretty permalinks enabled,
+copy the **Default Webhook URL** displayed by the plugin; it will normally use
+`/wp-json/manatee/v1/webhook`.
 
 For local BTC, BCH, and XMR regtest, select **Test**, enable all three assets,
 and put the database-re-scoped Regtest key into **BTC/BCH API Key**. Leave

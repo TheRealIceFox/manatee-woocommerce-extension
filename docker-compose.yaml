@@ -52,6 +52,7 @@ services:
     volumes:
       - wc_wp_data:/var/www/html
       - ./manatee-bitcoin-payments:/var/www/html/wp-content/plugins/manatee-bitcoin-payments
+      - ./docker/wordpress.htaccess:/var/www/html/.htaccess:ro
     ports:
       - "8181:80"
 

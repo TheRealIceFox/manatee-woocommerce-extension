@@ -282,7 +282,7 @@ msgid "Webhook URL Override"
 msgstr ""
 
 #: includes/class-manatee-gateway.php:156
-msgid "Optional absolute webhook URL sent to Manatee. Leave empty to use the default WordPress REST URL. The URL must point to this shop endpoint: /wp-json/manatee/v1/webhook."
+msgid "Optional absolute webhook URL sent to Manatee. Leave empty to use the default WordPress REST URL. If an override is required, use the same endpoint shown above with a host that Manatee can reach; its path depends on the WordPress permalink configuration."
 msgstr ""
 
 #: includes/class-manatee-gateway.php:161

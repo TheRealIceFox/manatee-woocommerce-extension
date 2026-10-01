@@ -154,7 +154,7 @@ final class WebhookControllerTest extends TestCase
 		self::assertSame('Monero payment confirmed with 12 confirmations.', $order->get_notes()[1]);
 	}
 
-	public function testXmrWebhookUsesTheSeparateStagenetSecret(): void
+	public function testXmrWebhookAcceptsSharedAndLegacyStagenetSecrets(): void
 	{
 		$GLOBALS['manatee_test_options']['woocommerce_manatee_bitcoin_settings']['xmr_webhook_secret'] = 'xmr-webhook-secret';
 		$order = $this->orderWithPaymentId('pay_xmr_separate_secret');
@@ -171,14 +171,14 @@ final class WebhookControllerTest extends TestCase
 			],
 		];
 
-		$rejected = (new Manatee_Webhook_Controller())->handle(
-			$this->signedRequest($payload, 'webhook-secret', 'evt_xmr_wrong_secret')
+		$shared = (new Manatee_Webhook_Controller())->handle(
+			$this->signedRequest($payload, 'webhook-secret', 'evt_xmr_shared_secret')
 		);
 		$accepted = (new Manatee_Webhook_Controller())->handle(
 			$this->signedRequest($payload, 'xmr-webhook-secret', 'evt_xmr_right_secret')
 		);
 
-		self::assertSame(401, $rejected->get_status());
+		self::assertSame(200, $shared->get_status());
 		self::assertSame(200, $accepted->get_status());
 		self::assertSame('detected', $order->get_meta(Manatee_Order_Meta::PAYMENT_STATUS, true));
 	}

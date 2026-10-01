@@ -84,10 +84,10 @@ final class GatewayTest extends TestCase
 	public function testCheckoutOffersXmrOnlyForReadyStagenetWallet(): void
 	{
 		$GLOBALS['manatee_test_options']['woocommerce_manatee_bitcoin_settings'] = [
-			'enable_btc' => 'yes',
-			'enable_bch' => 'yes',
+			'enable_btc' => 'no',
+			'enable_bch' => 'no',
 			'enable_xmr' => 'yes',
-			'environment_mode' => 'stagenet',
+			'environment_mode' => 'test',
 			'api_base_url' => 'https://api.example.test',
 			'api_key' => 'api-secret',
 		];
@@ -101,7 +101,7 @@ final class GatewayTest extends TestCase
 		$gateway->payment_fields();
 		$html = (string) ob_get_clean();
 
-		self::assertSame('Pay with Monero (XMR) on Stagenet.', $gateway->description);
+		self::assertStringContainsString('Monero', $gateway->description);
 		self::assertStringContainsString('Monero', $html);
 		self::assertSame(1, substr_count($html, 'name="manatee_asset" value="xmr"'));
 		self::assertStringNotContainsString('name="manatee_asset" value="btc"', $html);
@@ -118,7 +118,7 @@ final class GatewayTest extends TestCase
 		self::assertStringNotContainsString('name="manatee_asset" value="xmr"', $unreadyHtml);
 	}
 
-	public function testTestModeOffersAllAssetsAndUsesTheXmrStagenetKeyForReadiness(): void
+	public function testTestModeOffersAllAssetsWithTheSharedTestKey(): void
 	{
 		$GLOBALS['manatee_test_options']['woocommerce_manatee_bitcoin_settings'] = [
 			'enable_btc' => 'yes',
@@ -127,7 +127,6 @@ final class GatewayTest extends TestCase
 			'environment_mode' => 'test',
 			'api_base_url' => 'https://api.example.test',
 			'api_key' => 'testnet-api-secret',
-			'xmr_api_key' => 'stagenet-api-secret',
 		];
 		$GLOBALS['manatee_test_http_response'] = [
 			'status' => 200,
@@ -138,12 +137,12 @@ final class GatewayTest extends TestCase
 
 		self::assertSame(['btc', 'bch', 'xmr'], $gateway->get_enabled_assets());
 		self::assertSame(
-			'Bearer stagenet-api-secret',
+			'Bearer testnet-api-secret',
 			$GLOBALS['manatee_test_http_requests'][0]['args']['headers']['Authorization']
 		);
 	}
 
-	public function testXmrStaysHiddenOutsideTheStagenetReleaseScope(): void
+	public function testLiveModeOffersXmrForReadyMainnetWallet(): void
 	{
 		$GLOBALS['manatee_test_options']['woocommerce_manatee_bitcoin_settings'] = [
 			'enable_btc' => 'yes',
@@ -154,18 +153,41 @@ final class GatewayTest extends TestCase
 			'api_key' => 'api-secret',
 		];
 
+		$GLOBALS['manatee_test_http_response'] = [
+			'status' => 200,
+			'body' => '{"asset":"xmr","network":"mainnet","configured":true,"ready":true}',
+		];
+
 		$gateway = new Manatee_Bitcoin_Gateway();
-		self::assertSame(['btc', 'bch'], $gateway->get_enabled_assets());
-		self::assertSame([], $GLOBALS['manatee_test_http_requests']);
+		self::assertSame(['btc', 'bch', 'xmr'], $gateway->get_enabled_assets());
+		self::assertSame('https://api.example.test/v1/xmr/receive-wallet-status', $GLOBALS['manatee_test_http_requests'][0]['url']);
 	}
 
-	public function testStagenetModeAcceptsReadyLocalRegtestWallet(): void
+	public function testLiveModeRejectsStagenetXmrWallet(): void
+	{
+		$GLOBALS['manatee_test_options']['woocommerce_manatee_bitcoin_settings'] = [
+			'enable_btc' => 'yes',
+			'enable_bch' => 'yes',
+			'enable_xmr' => 'yes',
+			'environment_mode' => 'live',
+			'api_base_url' => 'https://api.example.test',
+			'api_key' => 'api-secret',
+		];
+		$GLOBALS['manatee_test_http_response'] = [
+			'status' => 200,
+			'body' => '{"asset":"xmr","network":"stagenet","configured":true,"ready":true}',
+		];
+
+		self::assertSame(['btc', 'bch'], (new Manatee_Bitcoin_Gateway())->get_enabled_assets());
+	}
+
+	public function testTestModeAcceptsReadyLocalRegtestWallet(): void
 	{
 		$GLOBALS['manatee_test_options']['woocommerce_manatee_bitcoin_settings'] = [
 			'enable_btc' => 'no',
 			'enable_bch' => 'no',
 			'enable_xmr' => 'yes',
-			'environment_mode' => 'stagenet',
+			'environment_mode' => 'test',
 			'api_base_url' => 'https://api.example.test',
 			'api_key' => 'api-secret',
 		];
@@ -207,11 +229,10 @@ final class GatewayTest extends TestCase
 		$GLOBALS['manatee_test_options']['woocommerce_manatee_bitcoin_settings'] = [
 			'api_base_url' => 'https://api.example.test',
 			'api_key' => 'testnet-api-secret',
-			'xmr_api_key' => 'stagenet-api-secret',
 			'enable_btc' => 'no',
 			'enable_bch' => 'no',
 			'enable_xmr' => 'yes',
-			'environment_mode' => 'stagenet',
+			'environment_mode' => 'test',
 			'xmr_confirmations_required' => '12',
 		];
 		$GLOBALS['manatee_test_http_response'] = [
@@ -238,7 +259,7 @@ final class GatewayTest extends TestCase
 		$result = $gateway->process_payment(186);
 		self::assertSame('success', $result['result']);
 		self::assertSame('https://api.example.test/v1/xmr/payments', $GLOBALS['manatee_test_http_requests'][1]['url']);
-		self::assertSame('Bearer stagenet-api-secret', $GLOBALS['manatee_test_http_requests'][1]['args']['headers']['Authorization']);
+		self::assertSame('Bearer testnet-api-secret', $GLOBALS['manatee_test_http_requests'][1]['args']['headers']['Authorization']);
 		self::assertSame('9007199254740993', $order->get_meta(Manatee_Order_Meta::AMOUNT_ATOMIC, true));
 		$payload = json_decode($GLOBALS['manatee_test_http_requests'][1]['args']['body'], true, 512, JSON_THROW_ON_ERROR);
 		self::assertSame(12, $payload['required_confirmations']);
@@ -298,10 +319,16 @@ final class GatewayTest extends TestCase
 		self::assertSame(4, $payload['required_confirmations']);
 	}
 
-	public function testXmrSettingsExplainStagenetWalletRequirement(): void
+	public function testXmrSettingsExplainEnvironmentWalletRequirement(): void
 	{
 		$gateway = new Manatee_Bitcoin_Gateway();
-		self::assertStringContainsString('configured, synchronized XMR view-only receive wallet', $gateway->form_fields['enable_xmr']['description']);
+		self::assertStringContainsString('configured, synchronized view-only receive wallet', $gateway->form_fields['enable_xmr']['description']);
+		self::assertStringContainsString('Live mode uses XMR Mainnet', $gateway->form_fields['enable_xmr']['description']);
+		self::assertSame('Environment API Key', $gateway->form_fields['api_key']['title']);
+		self::assertSame('Environment Webhook Secret', $gateway->form_fields['webhook_secret']['title']);
+		self::assertArrayNotHasKey('xmr_api_key', $gateway->form_fields);
+		self::assertArrayNotHasKey('xmr_webhook_secret', $gateway->form_fields);
+		self::assertArrayNotHasKey('stagenet', $gateway->form_fields['environment_mode']['options']);
 		self::assertSame(10, $gateway->form_fields['xmr_confirmations_required']['custom_attributes']['min']);
 		self::assertSame(60, $gateway->form_fields['xmr_confirmations_required']['custom_attributes']['max']);
 	}
@@ -573,12 +600,11 @@ final class GatewayTest extends TestCase
 		self::assertSame(['Manatee Bitcoin Cash payment cancelled after WooCommerce order cancellation.'], $order->get_notes());
 	}
 
-	public function testCancelledWooOrderUsesStoredXmrScopeAndCredential(): void
+	public function testCancelledWooOrderUsesStoredXmrScopeAndSharedCredential(): void
 	{
 		$GLOBALS['manatee_test_options']['woocommerce_manatee_bitcoin_settings'] = [
 			'api_base_url' => 'https://api.example.test',
 			'api_key' => 'testnet-api-secret',
-			'xmr_api_key' => 'stagenet-api-secret',
 		];
 		$GLOBALS['manatee_test_http_response'] = [
 			'status' => 200,
@@ -592,7 +618,7 @@ final class GatewayTest extends TestCase
 		(new Manatee_Bitcoin_Gateway())->maybe_cancel_manatee_payment(44, $order);
 
 		self::assertSame('https://api.example.test/v1/xmr/payments/pay_xmr_123/cancel', $GLOBALS['manatee_test_http_requests'][0]['url']);
-		self::assertSame('Bearer stagenet-api-secret', $GLOBALS['manatee_test_http_requests'][0]['args']['headers']['Authorization']);
+		self::assertSame('Bearer testnet-api-secret', $GLOBALS['manatee_test_http_requests'][0]['args']['headers']['Authorization']);
 		self::assertSame(['Manatee Monero payment cancelled after WooCommerce order cancellation.'], $order->get_notes());
 	}
 

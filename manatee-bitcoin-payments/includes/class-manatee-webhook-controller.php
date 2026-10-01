@@ -229,16 +229,17 @@ class Manatee_Webhook_Controller {
 			: '';
 		$default_secret = trim( (string) ( $this->settings['webhook_secret'] ?? '' ) );
 
-		if ( Manatee_Assets::XMR !== $asset ) {
-			return '' === $default_secret ? array() : array( $default_secret );
+		$secrets = '' === $default_secret ? array() : array( $default_secret );
+		if ( Manatee_Assets::XMR === $asset ) {
+			// Accept a previously stored XMR-only secret during migration. New
+			// settings expose only the shared environment secret.
+			$legacy_xmr_secret = trim( (string) ( $this->settings['xmr_webhook_secret'] ?? '' ) );
+			if ( '' !== $legacy_xmr_secret && ! in_array( $legacy_xmr_secret, $secrets, true ) ) {
+				$secrets[] = $legacy_xmr_secret;
+			}
 		}
 
-		$xmr_secret = trim( (string) ( $this->settings['xmr_webhook_secret'] ?? '' ) );
-		if ( '' === $xmr_secret ) {
-			$xmr_secret = $default_secret;
-		}
-
-		return '' === $xmr_secret ? array() : array( $xmr_secret );
+		return $secrets;
 	}
 
 	private function is_timestamped_signature_valid( string $secret, string $signature, string $timestamp, string $raw_body ): bool {

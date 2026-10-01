@@ -31,7 +31,7 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 		$this->icon               = '';
 		$this->has_fields         = true;
 		$this->method_title       = __( 'Crypto via Manatee', 'manatee-bitcoin-payment-gateway-for-woocommerce' );
-		$this->method_description = __( 'Accept non-custodial Bitcoin, Bitcoin Cash, and staged Monero payments through Manatee.', 'manatee-bitcoin-payment-gateway-for-woocommerce' );
+		$this->method_description = __( 'Accept non-custodial Bitcoin, Bitcoin Cash, and Monero payments through Manatee.', 'manatee-bitcoin-payment-gateway-for-woocommerce' );
 		$this->supports           = array( 'products' );
 
 		$this->init_form_fields();
@@ -102,22 +102,21 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 				'title'       => __( 'Monero (XMR)', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
 				'type'        => 'checkbox',
 				'label'       => __( 'Offer Monero in the crypto checkout', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
-				'description' => __( 'Test mode offers XMR on Stagenet. Customers see XMR only when the XMR API key has a configured, synchronized XMR view-only receive wallet in Manatee.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
+				'description' => __( 'Test mode uses XMR Stagenet and Live mode uses XMR Mainnet. Customers see XMR only when the selected environment has a configured, synchronized view-only receive wallet.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
 				'default'     => 'no',
 			),
 			'connection_section'     => array(
 				'title'       => __( 'Manatee connection', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
 				'type'        => 'title',
-				'description' => __( 'Test mode combines BTC/BCH Testnet with XMR Stagenet. Because API keys are network-scoped, staging deployments should configure separate XMR credentials.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
+				'description' => __( 'Test mode combines BTC/BCH Testnet with XMR Stagenet under one environment-scoped API key.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
 			),
 			'environment_mode'       => array(
 				'title'       => __( 'Environment Mode', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
 				'type'        => 'select',
-				'description' => __( 'Test offers BTC/BCH on Testnet and XMR on Stagenet. XMR Stagenet keeps the legacy XMR-only setup. Live offers BTC/BCH on Mainnet; XMR Mainnet remains disabled. The selected value is stored on each order for auditability.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
+				'description' => __( 'Test offers BTC/BCH on Testnet4 and XMR on Stagenet with one shared credential. Live uses the shared Mainnet credential for BTC, BCH, and XMR. The selected value is stored on each order for auditability.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
 				'default'     => 'test',
 				'options'     => array(
 					'test' => __( 'Test (BTC/BCH Testnet + XMR Stagenet)', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
-					'stagenet' => __( 'XMR Stagenet', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
 					'live' => __( 'Live', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
 				),
 			),
@@ -129,16 +128,9 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 				'desc_tip'    => true,
 			),
 			'api_key'                => array(
-				'title'       => __( 'BTC/BCH API Key', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
+				'title'       => __( 'Environment API Key', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
 				'type'        => 'password',
-				'description' => __( 'Network-scoped bearer token used for BTC and BCH. In local Regtest this can also be used for XMR.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
-				'default'     => '',
-				'desc_tip'    => true,
-			),
-			'xmr_api_key'            => array(
-				'title'       => __( 'XMR Stagenet API Key', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
-				'type'        => 'password',
-				'description' => __( 'Optional Stagenet bearer token used only for XMR in Test mode. Leave empty to reuse the BTC/BCH API key, for example with one local Regtest key.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
+				'description' => __( 'One bearer token for every enabled asset in the selected environment. Test maps XMR to Stagenet and BTC/BCH to Testnet.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
 				'default'     => '',
 				'desc_tip'    => true,
 			),
@@ -150,19 +142,12 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 			'webhook_section'        => array(
 				'title'       => __( 'Webhook delivery', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
 				'type'        => 'title',
-				'description' => __( 'Webhook secrets are network-scoped. Test mode can verify both the BTC/BCH Testnet secret and the XMR Stagenet secret.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
+				'description' => __( 'One environment-scoped webhook secret verifies BTC, BCH, and XMR events.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
 			),
 			'webhook_secret'         => array(
-				'title'       => __( 'BTC/BCH Webhook Secret', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
+				'title'       => __( 'Environment Webhook Secret', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
 				'type'        => 'password',
 				'description' => __( 'Secret used to verify Manatee webhook signatures.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
-				'default'     => '',
-				'desc_tip'    => true,
-			),
-			'xmr_webhook_secret'     => array(
-				'title'       => __( 'XMR Stagenet Webhook Secret', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
-				'type'        => 'password',
-				'description' => __( 'Optional secret for XMR Stagenet webhook signatures. Leave empty to reuse the BTC/BCH webhook secret for local Regtest.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
 				'default'     => '',
 				'desc_tip'    => true,
 			),
@@ -178,7 +163,7 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 			'webhook_url_override'   => array(
 				'title'       => __( 'Webhook URL Override', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
 				'type'        => 'text',
-				'description' => __( 'Optional absolute webhook URL sent to Manatee. Leave empty to use the default WordPress REST URL. The URL must point to this shop endpoint: /wp-json/manatee/v1/webhook.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
+				'description' => __( 'Optional absolute webhook URL sent to Manatee. Leave empty to use the default WordPress REST URL. If an override is required, use the same endpoint shown above with a host that Manatee can reach; its path depends on the WordPress permalink configuration.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
 				'default'     => '',
 				'desc_tip'    => true,
 			),
@@ -358,14 +343,11 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 	 */
 	public function get_enabled_assets(): array {
 		$assets = array();
-		$environment_mode = $this->get_environment_mode();
-		if ( 'stagenet' !== $environment_mode ) {
-			if ( 'yes' === $this->get_option( 'enable_btc', 'yes' ) ) {
-				$assets[] = Manatee_Assets::BTC;
-			}
-			if ( 'yes' === $this->get_option( 'enable_bch', 'no' ) ) {
-				$assets[] = Manatee_Assets::BCH;
-			}
+		if ( 'yes' === $this->get_option( 'enable_btc', 'yes' ) ) {
+			$assets[] = Manatee_Assets::BTC;
+		}
+		if ( 'yes' === $this->get_option( 'enable_bch', 'no' ) ) {
+			$assets[] = Manatee_Assets::BCH;
 		}
 		if ( $this->is_xmr_receive_wallet_available() ) {
 			$assets[] = Manatee_Assets::XMR;
@@ -905,12 +887,11 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 	}
 
 	private function get_api_client( string $asset = Manatee_Assets::BTC ): Manatee_API_Client {
-		$api_key = (string) $this->get_option( 'api_key', '' );
-		if ( Manatee_Assets::XMR === Manatee_Assets::normalize( $asset ) ) {
-			$xmr_api_key = trim( (string) $this->get_option( 'xmr_api_key', '' ) );
-			if ( '' !== $xmr_api_key ) {
-				$api_key = $xmr_api_key;
-			}
+		$api_key = trim( (string) $this->get_option( 'api_key', '' ) );
+		if ( '' === $api_key && Manatee_Assets::XMR === Manatee_Assets::normalize( $asset ) ) {
+			// Compatibility fallback for an old XMR-only installation that has no
+			// shared environment key yet. New settings never expose this field.
+			$api_key = trim( (string) $this->get_option( 'xmr_api_key', '' ) );
 		}
 
 		return new Manatee_API_Client(
@@ -972,7 +953,7 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 		}
 
 		$value = sanitize_key( (string) $value );
-		return in_array( $value, array( 'test', 'stagenet', 'live' ), true ) ? $value : 'test';
+		return 'live' === $value ? 'live' : 'test';
 	}
 
 	private function sanitize_optional_http_url( string $url ): string {
@@ -1014,7 +995,7 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 
 	private function get_checkout_title(): string {
 		$title = trim( (string) $this->get_option( 'title', '' ) );
-		if ( '' === $title || ( ( $this->has_multiple_assets_configured() || 'stagenet' === $this->get_environment_mode() ) && __( 'Bitcoin', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) === $title ) ) {
+		if ( '' === $title || ( $this->has_multiple_assets_configured() && __( 'Bitcoin', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) === $title ) ) {
 			return __( 'Pay with crypto', 'manatee-bitcoin-payment-gateway-for-woocommerce' );
 		}
 
@@ -1025,14 +1006,11 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 		$description = trim( (string) $this->get_option( 'description', '' ) );
 		$legacy_bitcoin_description = __( 'Pay securely with Bitcoin.', 'manatee-bitcoin-payment-gateway-for-woocommerce' );
 		$legacy_crypto_description  = __( 'Choose Bitcoin or Bitcoin Cash.', 'manatee-bitcoin-payment-gateway-for-woocommerce' );
-		if ( 'stagenet' === $this->get_environment_mode() && ( '' === $description || $legacy_bitcoin_description === $description ) ) {
-			return __( 'Pay with Monero (XMR) on Stagenet.', 'manatee-bitcoin-payment-gateway-for-woocommerce' );
-		}
-		if ( $this->is_xmr_enabled() && 'test' === $this->get_environment_mode() && $legacy_crypto_description === $description ) {
+		if ( $this->is_xmr_enabled() && $legacy_crypto_description === $description ) {
 			return __( 'Choose Bitcoin, Bitcoin Cash, or Monero.', 'manatee-bitcoin-payment-gateway-for-woocommerce' );
 		}
 		if ( '' === $description || ( $this->has_multiple_assets_configured() && $legacy_bitcoin_description === $description ) ) {
-			return $this->is_xmr_enabled() && 'live' !== $this->get_environment_mode()
+			return $this->is_xmr_enabled()
 				? __( 'Choose Bitcoin, Bitcoin Cash, or Monero.', 'manatee-bitcoin-payment-gateway-for-woocommerce' )
 				: __( 'Choose Bitcoin or Bitcoin Cash.', 'manatee-bitcoin-payment-gateway-for-woocommerce' );
 		}
@@ -1049,14 +1027,9 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 	}
 
 	private function has_multiple_assets_configured(): bool {
-		$environment_mode = $this->get_environment_mode();
-		if ( 'stagenet' === $environment_mode ) {
-			return false;
-		}
-
 		$asset_count = 'yes' === $this->get_option( 'enable_btc', 'yes' ) ? 1 : 0;
 		$asset_count += $this->is_bch_enabled() ? 1 : 0;
-		$asset_count += 'test' === $environment_mode && $this->is_xmr_enabled() ? 1 : 0;
+		$asset_count += $this->is_xmr_enabled() ? 1 : 0;
 
 		return $asset_count > 1;
 	}
@@ -1117,17 +1090,17 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 	}
 
 	/**
-	 * XMR is a staged Stagenet integration. Cache the API-key-scoped readiness
-	 * probe briefly so checkout rendering never exposes it for a missing or
+	 * Cache the API-key-scoped XMR readiness probe briefly so checkout rendering
+	 * never exposes it for a missing, wrong-network, or
 	 * unsynchronized receive wallet.
 	 */
 	private function is_xmr_receive_wallet_available(): bool {
-		if ( ! $this->is_xmr_enabled() || ! in_array( $this->get_environment_mode(), array( 'test', 'stagenet' ), true ) ) {
+		if ( ! $this->is_xmr_enabled() ) {
 			return false;
 		}
-		$xmr_api_key = trim( (string) $this->get_option( 'xmr_api_key', '' ) );
+		$xmr_api_key = trim( (string) $this->get_option( 'api_key', '' ) );
 		if ( '' === $xmr_api_key ) {
-			$xmr_api_key = (string) $this->get_option( 'api_key', '' );
+			$xmr_api_key = trim( (string) $this->get_option( 'xmr_api_key', '' ) );
 		}
 		$cache_key = 'manatee_xmr_wallet_ready_' . md5( (string) $this->get_option( 'api_base_url', '' ) . '|' . $xmr_api_key );
 		$cached    = get_transient( $cache_key );
@@ -1138,11 +1111,12 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 		try {
 			$status  = $this->get_api_client( Manatee_Assets::XMR )->get_xmr_receive_wallet_status();
 			$network = sanitize_key( (string) $status['network'] );
-			// Regtest deliberately reuses the staged XMR path in local development
-			// after the API key scope is changed in Manatee's DB.
+			$allowed_networks = 'live' === $this->get_environment_mode()
+				? array( 'mainnet' )
+				: array( 'stagenet', 'regtest' );
 			$ready   = ! empty( $status['configured'] )
 				&& ! empty( $status['ready'] )
-				&& in_array( $network, array( 'stagenet', 'regtest' ), true );
+				&& in_array( $network, $allowed_networks, true );
 		} catch ( RuntimeException $exception ) {
 			$ready = false;
 		}
