@@ -25,6 +25,10 @@ MANATEE_SCREENSHOT_ORDER_URL="http://localhost:8181/wp-admin/admin.php?page=wc-o
 node tools/capture-wordpress-org-screenshots.mjs
 ```
 
+Set `MANATEE_SCREENSHOT_FILES` to a comma-separated list such as
+`screenshot-1.png,screenshot-2.png` when only selected assets need to be
+regenerated.
+
 `MANATEE_SCREENSHOT_PAYMENT_URL` and `MANATEE_SCREENSHOT_ORDER_URL` are intentionally explicit because they should point at a real test order created through the plugin.
 
 The checkout capture expects the real WooCommerce test product `Handmade Ceramic Pour-Over Set` with a non-placeholder product image and the example location `04109 Leipzig`. Its reusable source image is stored at `tools/fixtures/ceramic-pour-over-set.png`. Override these checks with `MANATEE_SCREENSHOT_PRODUCT_NAME` or `MANATEE_SCREENSHOT_CUSTOMER_LOCATION` when deliberately using other real test data.

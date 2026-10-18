@@ -47,8 +47,8 @@ services:
         define('WP_DEBUG_DISPLAY', false);
         define('SCRIPT_DEBUG', true);
 
-        define('WP_HOME', 'http://localhost:8181');    
-        define('WP_SITEURL', 'http://localhost:8181')
+        define('WP_HOME', 'https://woocommerce-test.qbit-dynamics.com');
+        define('WP_SITEURL', 'https://woocommerce-test.qbit-dynamics.com');
     volumes:
       - wc_wp_data:/var/www/html
       - ./manatee-bitcoin-payments:/var/www/html/wp-content/plugins/manatee-bitcoin-payments

@@ -108,7 +108,7 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 			'connection_section'     => array(
 				'title'       => __( 'Manatee connection', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
 				'type'        => 'title',
-				'description' => __( 'Test mode combines BTC/BCH Testnet with XMR Stagenet under one environment-scoped API key.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
+				'description' => __( 'Test mode combines BTC/BCH Testnet4 with XMR Stagenet under one environment-scoped API key.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
 			),
 			'environment_mode'       => array(
 				'title'       => __( 'Environment Mode', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
@@ -116,7 +116,7 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 				'description' => __( 'Test offers BTC/BCH on Testnet4 and XMR on Stagenet with one shared credential. Live uses the shared Mainnet credential for BTC, BCH, and XMR. The selected value is stored on each order for auditability.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
 				'default'     => 'test',
 				'options'     => array(
-					'test' => __( 'Test (BTC/BCH Testnet + XMR Stagenet)', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
+					'test' => __( 'Test (BTC/BCH Testnet4 + XMR Stagenet)', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
 					'live' => __( 'Live', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
 				),
 			),
@@ -130,7 +130,7 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 			'api_key'                => array(
 				'title'       => __( 'Environment API Key', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
 				'type'        => 'password',
-				'description' => __( 'One bearer token for every enabled asset in the selected environment. Test maps XMR to Stagenet and BTC/BCH to Testnet.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
+				'description' => __( 'One bearer token for every enabled asset in the selected environment. Test maps XMR to Stagenet and BTC/BCH to Testnet4.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
 				'default'     => '',
 				'desc_tip'    => true,
 			),
@@ -197,7 +197,7 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 			'xmr_confirmations_required' => array(
 				'title'             => __( 'XMR Confirmations Required', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
 				'type'              => 'number',
-				'description'       => __( 'Monero accepts values from 10 to 60. XMR is offered on Stagenet and local Regtest in this release.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
+				'description'       => __( 'Manatee API accepts values from 10 to 60 for XMR on Stagenet, local Regtest, and Mainnet.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
 				'default'           => 10,
 				'custom_attributes' => array(
 					'min'  => 10,

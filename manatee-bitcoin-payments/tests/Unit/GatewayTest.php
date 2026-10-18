@@ -324,6 +324,8 @@ final class GatewayTest extends TestCase
 		$gateway = new Manatee_Bitcoin_Gateway();
 		self::assertStringContainsString('configured, synchronized view-only receive wallet', $gateway->form_fields['enable_xmr']['description']);
 		self::assertStringContainsString('Live mode uses XMR Mainnet', $gateway->form_fields['enable_xmr']['description']);
+		self::assertStringContainsString('BTC/BCH Testnet4 with XMR Stagenet', $gateway->form_fields['connection_section']['description']);
+		self::assertStringContainsString('Stagenet, local Regtest, and Mainnet', $gateway->form_fields['xmr_confirmations_required']['description']);
 		self::assertSame('Environment API Key', $gateway->form_fields['api_key']['title']);
 		self::assertSame('Environment Webhook Secret', $gateway->form_fields['webhook_secret']['title']);
 		self::assertArrayNotHasKey('xmr_api_key', $gateway->form_fields);

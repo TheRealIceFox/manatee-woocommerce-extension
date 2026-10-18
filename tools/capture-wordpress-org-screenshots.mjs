@@ -14,6 +14,12 @@ const expectedProductName =
   process.env.MANATEE_SCREENSHOT_PRODUCT_NAME || 'Handmade Ceramic Pour-Over Set';
 const expectedCustomerLocation =
   process.env.MANATEE_SCREENSHOT_CUSTOMER_LOCATION || '04109 Leipzig';
+const requestedFiles = new Set(
+  (process.env.MANATEE_SCREENSHOT_FILES || '')
+    .split(',')
+    .map(file => file.trim())
+    .filter(Boolean)
+);
 
 const screenshots = [
   {
@@ -27,6 +33,7 @@ const screenshots = [
     label: 'Checkout payment method',
     url: process.env.MANATEE_SCREENSHOT_CHECKOUT_URL || `${baseUrl}/checkout/`,
     setupUrl: process.env.MANATEE_SCREENSHOT_CART_SETUP_URL || '',
+    requiresLogin: true,
   },
   {
     file: 'screenshot-3.png',
@@ -73,6 +80,32 @@ async function hideAdminBar(page) {
   });
 }
 
+async function hideStoreVisibilityBanner(page) {
+  await page.evaluate(() => {
+    const textNodeWalker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+
+    while (textNodeWalker.nextNode()) {
+      const node = textNodeWalker.currentNode;
+      if (!node.textContent?.includes('This page is in "Coming soon" mode')) {
+        continue;
+      }
+
+      let banner = node.parentElement;
+      while (banner && banner !== document.body) {
+        const position = window.getComputedStyle(banner).position;
+        if (position === 'fixed' || position === 'sticky') {
+          banner.style.setProperty('display', 'none', 'important');
+          return;
+        }
+        banner = banner.parentElement;
+      }
+
+      node.parentElement?.style.setProperty('display', 'none', 'important');
+      return;
+    }
+  });
+}
+
 async function hideAdminNotices(page) {
   await page.addStyleTag({
     content: '.notice,.updated,.error,.woocommerce-message,.woocommerce-error,.woocommerce-info{display:none!important}',
@@ -106,6 +139,7 @@ async function neutralizeGatewaySettings(page) {
 async function verifyCurrentGatewaySettings(page) {
   await page.locator('#woocommerce_manatee_bitcoin_enable_btc').waitFor();
   await page.locator('#woocommerce_manatee_bitcoin_enable_bch').waitFor();
+  await page.locator('#woocommerce_manatee_bitcoin_enable_xmr').waitFor();
   await page.locator('#woocommerce_manatee_bitcoin_connection_test').waitFor();
   await page.locator('.manatee-secret-toggle[aria-controls="woocommerce_manatee_bitcoin_api_key"]').waitFor();
   await page.locator('.manatee-secret-toggle[aria-controls="woocommerce_manatee_bitcoin_webhook_secret"]').waitFor();
@@ -114,7 +148,9 @@ async function verifyCurrentGatewaySettings(page) {
 async function verifyAssetSelector(page) {
   await page.locator('input[name="manatee_asset"][value="btc"]').waitFor();
   await page.locator('input[name="manatee_asset"][value="bch"]').waitFor();
+  await page.locator('input[name="manatee_asset"][value="xmr"]').waitFor();
   await page.getByText('Bitcoin Cash', { exact: true }).waitFor();
+  await page.getByText('Monero', { exact: true }).waitFor();
 }
 
 async function verifyCheckoutProduct(page) {
@@ -165,12 +201,16 @@ const page = await context.newPage();
 let isLoggedIn = false;
 
 for (const shot of screenshots) {
+  if (requestedFiles.size > 0 && !requestedFiles.has(shot.file)) {
+    continue;
+  }
+
   if (!shot.url) {
     console.warn(`Skipping ${shot.file} (${shot.label}): URL not configured.`);
     continue;
   }
 
-  if (shot.admin && !isLoggedIn) {
+  if ((shot.admin || shot.requiresLogin) && !isLoggedIn) {
     await login(page);
     isLoggedIn = true;
   }
@@ -200,6 +240,7 @@ for (const shot of screenshots) {
   }
   if (!shot.admin) {
     await hideAdminBar(page);
+    await hideStoreVisibilityBanner(page);
     await page.waitForTimeout(frontendDelayMs);
   }
   await page.screenshot({

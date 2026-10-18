@@ -9,17 +9,7 @@
 			hide: messages.hideApiKey || 'Hide API key',
 		},
 		{
-			id: 'woocommerce_manatee_bitcoin_xmr_api_key',
-			show: messages.showApiKey || 'Show API key',
-			hide: messages.hideApiKey || 'Hide API key',
-		},
-		{
 			id: 'woocommerce_manatee_bitcoin_webhook_secret',
-			show: messages.showWebhookSecret || 'Show webhook secret',
-			hide: messages.hideWebhookSecret || 'Hide webhook secret',
-		},
-		{
-			id: 'woocommerce_manatee_bitcoin_xmr_webhook_secret',
 			show: messages.showWebhookSecret || 'Show webhook secret',
 			hide: messages.hideWebhookSecret || 'Hide webhook secret',
 		},
