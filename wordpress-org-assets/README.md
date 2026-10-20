@@ -1,6 +1,18 @@
 # WordPress.org Assets
 
-This directory is the staging area for WordPress.org plugin directory screenshots.
+This directory is the staging area for the WordPress.org plugin directory artwork and screenshots.
+
+Brand artwork supplied by the Manatee brand kit:
+
+- `banner-772x250.png` - Standard plugin-directory banner.
+- `banner-1544x500.png` - Retina plugin-directory banner.
+- `icon-128x128.png` - Standard plugin icon fallback.
+- `icon-256x256.png` - Retina plugin icon fallback.
+- `icon.svg` - Preferred vector plugin icon.
+
+Keep these filenames and dimensions unchanged because WordPress.org discovers
+them directly from the SVN repository's top-level `assets` directory. They are
+directory artwork and must not be included in the installable plugin ZIP.
 
 Expected screenshot files:
 
