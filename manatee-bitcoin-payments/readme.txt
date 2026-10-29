@@ -4,7 +4,7 @@ Tags: woocommerce, cryptocurrency, bitcoin, monero, payment gateway
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 0.4.0
+Stable tag: 0.4.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -161,6 +161,10 @@ Privacy Policy: https://manatee-api.io/privacy-policy
 
 == Changelog ==
 
+= 0.4.1 =
+
+* Updated the plugin website URL to the WooCommerce crypto payment gateway landing page for BTC, BCH, and XMR.
+
 = 0.4.0 =
 
 * Added production XMR Mainnet checkout when the selected Live API key reports a ready view-only receive wallet.
@@ -209,6 +213,10 @@ Privacy Policy: https://manatee-api.io/privacy-policy
 * Added WooCommerce HPOS compatibility.
 
 == Upgrade Notice ==
+
+= 0.4.1 =
+
+Updates the plugin website link to the new WooCommerce crypto payment gateway URL.
 
 = 0.4.0 =
 

@@ -1,6 +1,6 @@
 {
   "name": "manatee-bitcoin-payments",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "description": "WooCommerce Blocks integration for Manatee BTC, BCH, and XMR payments.",
   "scripts": {
