@@ -59,6 +59,16 @@ class Manatee_Admin_Usage_Overview {
 	}
 
 	/**
+	 * Refresh usage on the next admin request after checkout reaches capacity.
+	 *
+	 * @param string $api_base_url API base URL.
+	 * @param string $api_key      API credential.
+	 */
+	public static function invalidate( string $api_base_url, string $api_key ): void {
+		delete_transient( self::cache_key( $api_base_url, $api_key ) );
+	}
+
+	/**
 	 * Render the overview settings row.
 	 *
 	 * @param string $field_key   Generated WooCommerce field ID.
@@ -159,7 +169,7 @@ class Manatee_Admin_Usage_Overview {
 	 *
 	 * @return array<string,mixed>|null
 	 */
-	private function get_usage(): ?array {
+	public function get_usage(): ?array {
 		if ( '' === $this->api_base_url || '' === $this->api_key ) {
 			return null;
 		}
@@ -168,12 +178,16 @@ class Manatee_Admin_Usage_Overview {
 		if ( is_array( $cached ) ) {
 			return $cached;
 		}
+		if ( 'unavailable' === $cached ) {
+			return null;
+		}
 
 		try {
 			$usage = ( new Manatee_API_Client( $this->api_base_url, $this->api_key, $this->logger ) )->get_usage();
 			self::cache( $this->api_base_url, $this->api_key, $usage );
 			return $usage;
 		} catch ( RuntimeException $exception ) {
+			set_transient( self::cache_key( $this->api_base_url, $this->api_key ), 'unavailable', self::CACHE_TTL );
 			$this->logger->warning(
 				'Could not load Manatee usage for the gateway settings overview.',
 				array( 'error' => $exception->getMessage() )

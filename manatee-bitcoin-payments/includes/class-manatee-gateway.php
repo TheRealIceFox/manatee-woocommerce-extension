@@ -486,6 +486,10 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 	private function handle_concurrent_payment_limit( WC_Order $order, Manatee_API_Exception $exception ): array {
 		$current = $exception->get_current();
 		$allowed = $exception->get_allowed();
+		Manatee_Admin_Usage_Overview::invalidate(
+			(string) $this->get_option( 'api_base_url', 'https://api.manatee-api.io' ),
+			(string) $this->get_option( 'api_key', '' )
+		);
 
 		$this->manatee_logger->error(
 			'Manatee concurrent payment limit reached.',
@@ -510,8 +514,12 @@ class Manatee_Bitcoin_Gateway extends WC_Payment_Gateway {
 			$order->add_order_note( __( 'Manatee could not create the crypto payment because the concurrent payment limit was reached. Pending payments can be cancelled; confirmed, expired, or cancelled payments release a slot.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) );
 		}
 
-		wc_add_notice( __( 'Crypto checkout is temporarily at capacity. Please try again shortly or choose another payment method.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ), 'error' );
-		return array( 'result' => 'failure' );
+		$message = __( 'Payment processor is busy at the moment. Try again later or contact the shop admin if this persists.', 'manatee-bitcoin-payment-gateway-for-woocommerce' );
+		wc_add_notice( $message, 'error' );
+		return array(
+			'result'  => 'failure',
+			'message' => $message,
+		);
 	}
 
 	/**

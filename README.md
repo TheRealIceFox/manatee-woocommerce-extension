@@ -99,7 +99,7 @@ After WordPress is available, activate WooCommerce and this plugin in the admin 
 * Environment Mode: Test combines BTC/BCH Testnet4 with XMR Stagenet; Live uses the mainnet of every enabled asset
 * Asset-specific confirmation targets and order status mapping
 
-The settings page displays cached plan usage and active webhook monitors at the top. Use `Save, refresh and test connection` to persist any changed settings before running a read-only `GET /v1/usage` request.
+The settings page displays cached plan usage and active webhook monitors at the top. When the configured Live or Test environment has no webhook slots left, shop managers see a warning throughout the WordPress admin area. Usage checks are cached for two minutes, including failed requests; a checkout capacity rejection clears the cache for the next admin visit. Customers receive a message asking them to try again later or contact the shop admin. Negative (unlimited) webhook limits do not trigger a warning. Use `Save, refresh and test connection` to persist any changed settings before running a read-only `GET /v1/usage` request.
 All API key and webhook secret fields include reveal controls so an authorized WooCommerce administrator can verify the entered values before saving.
 
 When the Manatee API runs on the host or through the API test Docker stack with port `8080` published, use this API base URL inside WooCommerce:
@@ -155,6 +155,41 @@ node --check assets/js/frontend.js
 ```
 
 The PHPUnit suite covers BTC, BCH, and XMR API routing, wallet URIs, exact XMR atomic formatting, asset-specific confirmations, XMR readiness gating, pending payment cancellation, usage caching, order-key-protected status polling, order metadata, log redaction, and hardened webhook behavior including asset/network isolation.
+
+## WordPress 7.2 compatibility checks
+
+With Docker and Docker Compose available, run from this repository root:
+
+```sh
+sh tools/test-wordpress-72.sh
+```
+
+This creates a separate Compose project, installs WordPress 7.2 RC3, WooCommerce
+11.3.1 and Plugin Check 2.2.0, and tests the packaged plugin. Versions can be
+overridden with `WP_VERSION`, `WC_VERSION` and `PCP_VERSION`. The temporary
+containers and volumes are removed on exit; the development shop is untouched.
+
+The runner synchronizes existing test orders before switching order storage and
+seeds fixture credentials in a separate WordPress request before webhook tests.
+WP-CLI uses a 512 MB PHP memory limit for WooCommerce and Plugin Check.
+
+The integration checks exercise the gateway for BTC/BCH/XMR, persisted orders
+and stock with HPOS enabled and disabled, payment instructions and QR markup,
+order-key-protected REST polling, signed and invalid webhooks, duplicate events,
+settings rendering, and the server-side Blocks integration. Only outbound
+Manatee HTTP responses are fixtures, so no API credentials or funds are needed.
+Plugin Check then runs with its runtime checks enabled and the published
+WordPress.org slug. Its JSON findings are checked explicitly: errors return a
+nonzero exit code; warnings remain visible for review. This does not replace browser tests of classic checkout and Checkout
+Blocks or an end-to-end payment against the real Manatee API. Do not raise
+`Tested up to` based only on syntax checks or an unexecuted test runner.
+
+Release 0.4.2 was validated on 2026-11-30 with WordPress 7.2 RC3 and WooCommerce
+11.3.1: 96 unit tests (350 assertions), 56 integration checks per order storage
+mode, and six real local Regtest browser/payment cases (BTC/BCH/XMR with classic
+and Blocks checkout). Plugin Check 2.2.0 reports no errors and two existing
+performance warnings for the payment-ID metadata fallback in the webhook order
+lookup. WordPress 7.2 final and public testnet/mainnet payments were not tested.
 
 ## CI
 
@@ -230,5 +265,4 @@ Before a WordPress.org submission, verify both classic checkout and Checkout Blo
 ## TODO
 
 * Generate a complete POT file with WP-CLI or WordPress i18n tools.
-* Add WooCommerce integration tests against a real WordPress/WooCommerce test environment.
 * Consider a proper `@wordpress/scripts` build if the Blocks UI grows beyond the current lightweight direct script.

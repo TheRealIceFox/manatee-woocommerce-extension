@@ -261,6 +261,21 @@ if (!function_exists('add_action')) {
 	}
 }
 
+if (!function_exists('current_user_can')) {
+	function current_user_can($capability): bool
+	{
+		return $GLOBALS['manatee_test_capabilities'][$capability] ?? false;
+	}
+}
+
+if (!function_exists('delete_transient')) {
+	function delete_transient($transient): bool
+	{
+		unset($GLOBALS['manatee_test_transients'][$transient]);
+		return true;
+	}
+}
+
 if (!function_exists('get_option')) {
 	function get_option($option, $default = false)
 	{
@@ -591,3 +606,4 @@ require_once __DIR__ . '/../includes/class-manatee-order-meta.php';
 require_once __DIR__ . '/../includes/class-manatee-qr-code.php';
 require_once __DIR__ . '/../includes/class-manatee-webhook-controller.php';
 require_once __DIR__ . '/../includes/class-manatee-gateway.php';
+require_once __DIR__ . '/../includes/class-manatee-admin-notices.php';

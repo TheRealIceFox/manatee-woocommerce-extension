@@ -406,7 +406,7 @@ msgid "Manatee could not create the crypto payment because the concurrent paymen
 msgstr ""
 
 #: includes/class-manatee-gateway.php:513
-msgid "Crypto checkout is temporarily at capacity. Please try again shortly or choose another payment method."
+msgid "Payment processor is busy at the moment. Try again later or contact the shop admin if this persists."
 msgstr ""
 
 #: includes/class-manatee-gateway.php:558
@@ -721,4 +721,10 @@ msgstr ""
 #: includes/class-manatee-webhook-controller.php:566
 #, php-format
 msgid "%s payment expired."
+msgstr ""
+
+#. translators: 1: current active webhooks, 2: allowed active webhooks.
+#: includes/class-manatee-admin-notices.php
+#, php-format
+msgid "Manatee crypto payments are temporarily at capacity: no active webhook slots are available (%1$d of %2$d in use). New crypto payments cannot be created. Cancel unused pending payments in Manatee, wait for payments to confirm or expire, or upgrade your Manatee plan."
 msgstr ""

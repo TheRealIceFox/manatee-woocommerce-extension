@@ -18,6 +18,56 @@ class Manatee_Admin_Notices {
 		}
 
 		add_action( 'admin_notices', array( __CLASS__, 'render_settings_notices' ) );
+		add_action( 'admin_notices', array( __CLASS__, 'render_capacity_notice' ) );
+	}
+
+	/**
+	 * Warn store managers when the configured environment has no webhook slots.
+	 */
+	public static function render_capacity_notice(): void {
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			return;
+		}
+
+		$settings = get_option( 'woocommerce_manatee_bitcoin_settings', array() );
+		if ( ! is_array( $settings ) || 'yes' !== ( $settings['enabled'] ?? 'no' ) ) {
+			return;
+		}
+
+		$overview = new Manatee_Admin_Usage_Overview(
+			(string) ( $settings['api_base_url'] ?? 'https://api.manatee-api.io' ),
+			(string) ( $settings['api_key'] ?? '' ),
+			Manatee_Logger::from_gateway_settings()
+		);
+		$usage    = $overview->get_usage();
+		if ( null === $usage || ! isset( $usage['limits']['max_active_webhooks'] ) || ! isset( $usage['active_payments_with_webhook'] ) || ! is_array( $usage['active_payments_with_webhook'] ) ) {
+			return;
+		}
+
+		$allowed = (int) $usage['limits']['max_active_webhooks'];
+		if ( $allowed < 0 ) {
+			return;
+		}
+
+		$mode     = $settings['environment_mode'] ?? $settings['test_mode'] ?? 'test';
+		$is_live  = in_array( $mode, array( 'live', 'no' ), true );
+		$networks = $is_live ? array( 'mainnet' ) : array( 'testnet', 'stagenet', 'regtest' );
+		$current  = 0;
+		foreach ( $networks as $network ) {
+			$current += max( 0, (int) ( $usage['active_payments_with_webhook'][ $network ] ?? 0 ) );
+		}
+		if ( $current < $allowed ) {
+			return;
+		}
+
+		self::render_warning(
+			sprintf(
+				/* translators: 1: current active webhooks, 2: allowed active webhooks. */
+				__( 'Manatee crypto payments are temporarily at capacity: no active webhook slots are available (%1$d of %2$d in use). New crypto payments cannot be created. Cancel unused pending payments in Manatee, wait for payments to confirm or expire, or upgrade your Manatee plan.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
+				$current,
+				$allowed
+			)
+		);
 	}
 
 	public static function render_dependency_notice(): void {

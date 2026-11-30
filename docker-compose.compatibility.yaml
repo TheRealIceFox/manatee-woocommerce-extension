@@ -1,0 +1,37 @@
+services:
+  db:
+    image: mariadb:10.11
+    environment:
+      MARIADB_DATABASE: wordpress
+      MARIADB_USER: wordpress
+      MARIADB_PASSWORD: compatibility-only
+      MARIADB_ROOT_PASSWORD: compatibility-root-only
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+    volumes:
+      - compatibility_db:/var/lib/mysql
+
+  wpcli:
+    image: wordpress:cli-php8.3
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      WORDPRESS_DB_HOST: db:3306
+      WORDPRESS_DB_USER: wordpress
+      WORDPRESS_DB_PASSWORD: compatibility-only
+      WORDPRESS_DB_NAME: wordpress
+      WP_CLI_CACHE_DIR: /tmp/wp-cli-cache
+      WP_CLI_PHP_ARGS: "-d memory_limit=512M"
+    volumes:
+      - compatibility_wp:/var/www/html
+      - ./build/manatee-bitcoin-payments.zip:/build/manatee-bitcoin-payments.zip:ro
+      - ./tools/compatibility-smoke.php:/tests/compatibility-smoke.php:ro
+    entrypoint: ["php", "-d", "memory_limit=512M", "/usr/local/bin/wp"]
+
+volumes:
+  compatibility_db:
+  compatibility_wp:

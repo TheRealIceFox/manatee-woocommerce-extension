@@ -2,9 +2,9 @@
 Contributors: manateeapi
 Tags: woocommerce, cryptocurrency, bitcoin, monero, payment gateway
 Requires at least: 6.5
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.4.1
+Stable tag: 0.4.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -161,6 +161,13 @@ Privacy Policy: https://manatee-api.io/privacy-policy
 
 == Changelog ==
 
+= 0.4.2 =
+
+* Tested with WordPress 7.2 RC3 and WooCommerce 11.3.1.
+* Added admin warnings when the selected environment has no active webhook-monitor slots available.
+* Refreshes cached usage after a checkout capacity rejection and caches failed usage lookups to avoid repeated requests.
+* Returns actionable checkout feedback when payment capacity is exhausted.
+
 = 0.4.1 =
 
 * Updated the plugin website URL to the WooCommerce crypto payment gateway landing page for BTC, BCH, and XMR.
@@ -213,6 +220,10 @@ Privacy Policy: https://manatee-api.io/privacy-policy
 * Added WooCommerce HPOS compatibility.
 
 == Upgrade Notice ==
+
+= 0.4.2 =
+
+Tested with WordPress 7.2 RC3 and improves admin capacity warnings and checkout feedback.
 
 = 0.4.1 =
 
