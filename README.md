@@ -11,6 +11,9 @@ Checkout Blocks. Payments go to the merchant's receiving wallet. The plugin
 creates payment requests through Manatee, displays the address and QR code, and
 updates orders from signed webhooks. HPOS is supported.
 
+**[Browse the plugin source](manatee-bitcoin-payments/)** ·
+[Plugin entry point](manatee-bitcoin-payments/manatee-bitcoin-payments.php)
+
 Requires WordPress 6.5+, WooCommerce 8.0+, PHP 8.1+ and a Manatee account with
 Test or Live API credentials. The plugin never asks for wallet seeds or spending
 keys. It relies on Manatee for receiving addresses, pricing and payment status;
