@@ -1,4 +1,7 @@
-# Releasing
+# Maintainer release guide
+
+For maintainers publishing official Manatee plugin releases. To build a ZIP for
+your own installation, follow the [installation instructions](../README.md#install).
 
 1. Update the plugin header, `MANATEE_BTC_PAYMENTS_VERSION`, `package.json` and
    the WordPress readme's `Stable tag`. Add a changelog entry and run

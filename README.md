@@ -36,7 +36,7 @@ behavior, privacy information and the changelog.
 
 - [Local setup and tests](docs/development.md)
 - [Contributing](CONTRIBUTING.md)
-- [Releases](docs/releasing.md)
+- [Maintainer release guide](docs/releasing.md)
 
 Source and unit tests live in `manatee-bitcoin-payments/`; Docker, CI and build
 tools live at repository level. JavaScript is loaded directly without a build step.
