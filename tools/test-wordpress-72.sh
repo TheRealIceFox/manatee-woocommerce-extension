@@ -9,7 +9,8 @@ PCP_VERSION="${PCP_VERSION:-2.2.0}"
 # A unique project prevents collisions with the development shop and other test runs.
 PROJECT="manatee-wp72-$(date +%s)-$$"
 dc() { docker compose -p "$PROJECT" -f docker-compose.compatibility.yaml "$@"; }
-wp() { dc run --rm -T wpcli "$@"; }
+# WP-CLI 3 defaults plugin commands to admin context, triggering WooCommerce's onboarding redirect.
+wp() { dc run --rm -T wpcli --context=cli "$@"; }
 cleanup() { dc down --volumes --remove-orphans; }
 trap cleanup EXIT
 trap 'exit 130' INT
@@ -17,7 +18,9 @@ trap 'exit 143' TERM
 
 docker info >/dev/null
 sh tools/build-plugin-zip.sh
+python3 tools/check-plugin-package.py
 dc up -d --wait db
+wp cli version
 wp core download --version="$WP_VERSION"
 wp config create --dbname=wordpress --dbuser=wordpress --dbpass=compatibility-only --dbhost=db:3306 --extra-php <<'PHP'
 define('WP_DEBUG', true);
@@ -28,6 +31,8 @@ PHP
 wp core install --url=http://compatibility.invalid --title='Manatee compatibility test' --admin_user=compatibility --admin_password=local-test-only --admin_email=compatibility@example.invalid --skip-email
 wp plugin install woocommerce --version="$WC_VERSION" --activate
 wp plugin install /build/manatee-bitcoin-payments.zip --activate
+wp plugin is-installed manatee-bitcoin-payments
+wp plugin is-active manatee-bitcoin-payments
 wp plugin install plugin-check --version="$PCP_VERSION" --activate
 wp core version
 wp plugin list --fields=name,status,version
