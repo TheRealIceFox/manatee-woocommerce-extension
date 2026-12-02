@@ -107,10 +107,9 @@ outputs and dependencies. Review screenshot contents separately.
 GitHub CI configures PHP 8.1–8.4 unit/style checks, dependency and secret scans,
 QR decoding, packaging and Docker integration. Gitea retains unit/style checks.
 
-## Screenshots and translations
+## Translations
 
-Follow the [screenshot guide](../wordpress-org-assets/README.md) using synthetic
-orders. Regenerate the POT catalog after changing user-facing PHP strings:
+Regenerate the POT catalog after changing user-facing PHP strings:
 
 ```sh
 sh tools/update-pot.sh

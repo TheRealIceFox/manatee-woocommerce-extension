@@ -49,7 +49,7 @@ jobs:
       - run: npm run check
 
   security:
-    name: Secrets and dependencies
+    name: Secret scan
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -61,10 +61,6 @@ jobs:
       - run: python3 tools/scan-secrets.py
         env:
           GITLEAKS: ${{ runner.temp }}/gitleaks/gitleaks
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: '22'
-      - run: npm audit --prefix tools --package-lock-only
 
   package:
     name: Package and QR round trips

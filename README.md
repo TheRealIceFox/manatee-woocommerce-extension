@@ -37,7 +37,6 @@ behavior, privacy information and the changelog.
 - [Local setup and tests](docs/development.md)
 - [Contributing](CONTRIBUTING.md)
 - [Releases](docs/releasing.md)
-- [WordPress.org artwork and screenshots](wordpress-org-assets/README.md)
 
 Source and unit tests live in `manatee-bitcoin-payments/`; Docker, CI and build
 tools live at repository level. JavaScript is loaded directly without a build step.
