@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<ruleset name="Manatee PHPUnit tests">
+    <description>PSR-12 for PHPUnit tests and WordPress/WooCommerce test doubles.</description>
+    <file>tests</file>
+    <arg name="extensions" value="php"/>
+    <!-- Global classes and snake_case methods mirror the WordPress/WooCommerce API. -->
+    <rule ref="PSR12">
+        <exclude name="PSR1.Classes.ClassDeclaration.MissingNamespace"/>
+        <!-- Long fixtures and expected strings stay readable without artificial splitting. -->
+        <exclude name="Generic.Files.LineLength"/>
+    </rule>
+    <!-- Doubles must retain the real global class and snake_case API names. -->
+    <rule ref="PSR1.Classes.ClassDeclaration.MultipleClasses">
+        <exclude-pattern>tests/bootstrap.php</exclude-pattern>
+    </rule>
+    <rule ref="PSR1.Methods.CamelCapsMethodName">
+        <exclude-pattern>tests/bootstrap.php</exclude-pattern>
+        <exclude-pattern>tests/Fixtures/*</exclude-pattern>
+    </rule>
+    <rule ref="Squiz.Classes.ValidClassName">
+        <exclude-pattern>tests/bootstrap.php</exclude-pattern>
+    </rule>
+    <rule ref="PSR1.Files.SideEffects">
+        <exclude-pattern>tests/bootstrap.php</exclude-pattern>
+    </rule>
+    <rule ref="PHPCompatibilityWP"/>
+    <config name="testVersion" value="8.1-"/>
+</ruleset>

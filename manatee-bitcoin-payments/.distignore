@@ -9,3 +9,4 @@ phpcs.xml.dist
 phpunit.xml.dist
 tests
 vendor
+phpcs-tests.xml.dist

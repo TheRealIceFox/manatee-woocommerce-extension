@@ -26,7 +26,7 @@ class Manatee_API_Client {
 	public function create_payment_intent( array $payload, string $idempotency_key, string $asset = Manatee_Assets::BTC ): array {
 		$asset         = $this->require_supported_asset( $asset );
 		$endpoint_path = Manatee_Assets::payments_path( $asset );
-		$response = wp_remote_post(
+		$response      = wp_remote_post(
 			$this->build_url( $endpoint_path ),
 			array(
 				'timeout' => 20,
@@ -87,7 +87,7 @@ class Manatee_API_Client {
 	 */
 	public function get_payment_intent( string $payment_intent_id, string $asset = Manatee_Assets::BTC ): array {
 		$endpoint_path = Manatee_Assets::payments_path( $this->require_supported_asset( $asset ) ) . '/' . rawurlencode( $payment_intent_id );
-		$response = wp_remote_get(
+		$response      = wp_remote_get(
 			$this->build_url( $endpoint_path ),
 			array(
 				'timeout' => 20,

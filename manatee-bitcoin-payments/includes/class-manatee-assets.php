@@ -148,7 +148,7 @@ class Manatee_Assets {
 	 * @param string $amount Atomic amount: satoshis for BTC/BCH or piconero for XMR.
 	 */
 	public static function payment_uri( string $asset, string $address, string|int $amount ): string {
-		$asset  = self::normalize( $asset );
+		$asset = self::normalize( $asset );
 		if ( self::XMR === $asset ) {
 			$xmr_amount = self::xmr_coin_amount( (string) $amount );
 			if ( '' === $xmr_amount ) {

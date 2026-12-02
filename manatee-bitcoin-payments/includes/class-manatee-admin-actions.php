@@ -86,7 +86,7 @@ class Manatee_Admin_Actions {
 					$api_key,
 					$logger
 				);
-				$usage = $client->test_connection();
+				$usage  = $client->test_connection();
 				Manatee_Admin_Usage_Overview::cache( $api_base_url, $api_key, $usage );
 			} catch ( RuntimeException $exception ) {
 				$result = 'failure';
@@ -102,10 +102,10 @@ class Manatee_Admin_Actions {
 		wp_safe_redirect(
 			add_query_arg(
 				array(
-					'page'                       => 'wc-settings',
-					'tab'                        => 'checkout',
-					'section'                    => 'manatee_bitcoin',
-					'manatee_connection_test'    => $result,
+					'page'                      => 'wc-settings',
+					'tab'                       => 'checkout',
+					'section'                   => 'manatee_bitcoin',
+					'manatee_connection_test'   => $result,
 					'manatee_connection_reason' => $reason,
 				),
 				admin_url( 'admin.php' )

@@ -1,0 +1,31 @@
+name: Bug report
+description: Report a reproducible plugin problem. Send security issues privately.
+body:
+  - type: markdown
+    attributes:
+      value: "Security vulnerabilities: security@manatee-api.io. Remove API keys, webhook/order secrets, customer data and wallet details from all examples."
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Plugin, WordPress, WooCommerce and PHP versions.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Include classic or Blocks checkout, Test or Live mode, asset, and HPOS setting where relevant. Use synthetic data.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Redacted logs or screenshots
+      description: Review attachments for credentials and personal information before submitting.

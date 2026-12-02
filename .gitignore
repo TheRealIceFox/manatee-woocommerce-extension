@@ -8,5 +8,10 @@ build/
 .DS_Store
 *.log
 .env
+.env.*
+!.env.example
 
 docker-compose.ziptest.yaml
+
+.venv/
+__pycache__/

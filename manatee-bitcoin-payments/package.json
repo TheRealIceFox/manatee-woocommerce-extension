@@ -1,10 +1,9 @@
 {
   "name": "manatee-bitcoin-payments",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "private": true,
   "description": "WooCommerce Blocks integration for Manatee BTC, BCH, and XMR payments.",
   "scripts": {
-    "build": "echo \"No build step configured yet. assets/js/blocks.js is loaded directly.\"",
-    "start": "echo \"No watcher configured yet. Add @wordpress/scripts when Blocks support is expanded.\""
+    "check": "node --check assets/js/admin.js && node --check assets/js/blocks.js && node --check assets/js/frontend.js"
   }
 }

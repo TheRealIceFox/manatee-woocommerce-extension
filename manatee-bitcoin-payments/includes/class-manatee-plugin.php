@@ -55,7 +55,8 @@ class Manatee_Plugin {
 			'class-manatee-api-client.php',
 			'class-manatee-admin-actions.php',
 			'class-manatee-admin-usage-overview.php',
-			'class-manatee-gateway.php',
+			'class-manatee-bitcoin-gateway.php',
+			'class-manatee-webhook-lock.php',
 			'class-manatee-webhook-controller.php',
 			'class-manatee-admin-notices.php',
 		);
@@ -85,7 +86,7 @@ class Manatee_Plugin {
 	}
 
 	/**
-	 * Register the placeholder Blocks script.
+	 * Register the Checkout Blocks payment script.
 	 */
 	public function register_blocks_asset(): void {
 		wp_register_script(

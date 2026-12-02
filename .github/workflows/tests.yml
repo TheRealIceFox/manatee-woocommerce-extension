@@ -1,0 +1,109 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    name: PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.1', '8.2', '8.3', '8.4']
+    defaults:
+      run:
+        working-directory: manatee-bitcoin-payments
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: curl, dom, intl, mbstring, simplexml, xml, xmlreader, xmlwriter, zip
+          coverage: none
+          tools: composer:v2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - run: composer validate --strict
+      - name: Install development dependencies
+        run: |
+          if [ "${{ matrix.php }}" = '8.1' ]; then
+            # PHPUnit 11 in the lock requires PHP 8.2; exercise PHPUnit 10 on PHP 8.1.
+            composer update --prefer-stable --no-interaction --no-progress
+          else
+            composer install --no-interaction --prefer-dist --no-progress
+          fi
+      - run: composer audit --locked
+      - run: composer lint
+      - run: composer phpcs
+      - run: composer test
+      - run: npm run check
+
+  security:
+    name: Secrets and dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: sh tools/install-gitleaks.sh "$RUNNER_TEMP/gitleaks"
+      - run: python3 tools/scan-secrets.py
+        env:
+          GITLEAKS: ${{ runner.temp }}/gitleaks/gitleaks
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - run: npm audit --prefix tools --package-lock-only
+
+  package:
+    name: Package and QR round trips
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.3'
+          coverage: none
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - run: python3 -m pip install -r tools/qr-requirements.txt
+      - run: python3 tools/test-qr-codes.py
+      - run: sh tools/build-plugin-zip.sh
+      - run: python3 tools/check-plugin-package.py
+      - name: Check reproducible package
+        run: |
+          cp build/manatee-bitcoin-payments.zip /tmp/first-plugin.zip
+          sh tools/build-plugin-zip.sh
+          cmp /tmp/first-plugin.zip build/manatee-bitcoin-payments.zip
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: plugin-package
+          path: |
+            build/manatee-bitcoin-payments-*.zip
+            build/*.sha256
+          if-no-files-found: error
+
+  integration:
+    name: WordPress and WooCommerce (HPOS on/off)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: sh tools/test-wordpress-72.sh

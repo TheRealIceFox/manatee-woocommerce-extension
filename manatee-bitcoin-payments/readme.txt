@@ -4,7 +4,7 @@ Tags: woocommerce, cryptocurrency, bitcoin, monero, payment gateway
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.4.2
+Stable tag: 0.4.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -12,49 +12,26 @@ Accept non-custodial Bitcoin, Bitcoin Cash and Monero payments in WooCommerce wi
 
 == Description ==
 
-Manatee adds a non-custodial crypto payment gateway to WooCommerce. Customers choose Bitcoin (BTC), Bitcoin Cash (BCH), or Monero (XMR) within one "Pay with crypto" checkout method. The plugin creates an asset-scoped payment, shows the returned address, exact amount, wallet URI, and local QR code, then updates the order from signed webhook events. Test mode combines BTC/BCH Testnet4 with XMR Stagenet, and XMR is offered only after the selected environment reports a ready view-only receive wallet.
+Accept Bitcoin (BTC), Bitcoin Cash (BCH) and Monero (XMR) through one "Pay with crypto" checkout method. The plugin displays a receiving address, amount and local QR code, then updates the WooCommerce order from signed Manatee webhooks.
 
-Manatee is non-custodial. The plugin does not hold customer funds, request wallet seeds or spending keys, or run blockchain node logic inside WordPress. BTC, BCH, and XMR are available on their test networks and mainnet. The plugin receives only XMR readiness state, never an address or view key, before displaying it to customers.
-
-The plugin is built for merchants and developers who want to accept supported on-chain crypto payments while keeping checkout, order metadata, and webhook handling inside WordPress.
+Payments go directly to the merchant's receiving wallet. The plugin requires a Manatee account and API credentials; it never asks for wallet seeds or spending keys. Manatee supplies receiving addresses, pricing and payment status.
 
 == Features ==
 
-* One WooCommerce crypto payment method with a clear BTC/BCH/XMR selector.
-* Non-custodial flow: no wallet seed, private key, or hosted wallet custody is required by the plugin.
-* Test mode with BTC/BCH Testnet4 and XMR Stagenet, plus Live mode for all three Mainnet assets.
-* One environment-scoped API key and webhook secret shared by BTC, BCH, and XMR.
-* Cached plan allowance and active webhook monitor overview at the top of settings.
-* Read-only API connection and usage refresh from the gateway settings screen.
-* Asset-specific customer payment screen with address, satoshi or exact piconero amount, wallet URI, local QR code, expiry, and automatic status polling.
-* XMR is hidden until the selected environment has a configured, synchronized view-only receive wallet.
-* Classic checkout and WooCommerce Checkout Blocks support.
-* Signed webhook verification with timestamp and event ID handling.
-* Automatic WooCommerce order updates after Manatee payment events.
-* Pending Manatee payments are cancelled when the WooCommerce order is cancelled.
-* Order metadata for asset, network, payment ID, address, satoshi amount, pricing data, environment, transaction ID, confirmations, status, and expiry.
-* WooCommerce logging with secret redaction.
-* WooCommerce HPOS compatibility.
-
-== How it works ==
-
-1. A customer selects "Pay with crypto" and chooses BTC, BCH, or a ready XMR option.
-2. The plugin sends the WooCommerce order total to Manatee as `fiat_amount` and `fiat_currency`.
-3. The plugin calls the matching `/v1/btc/payments`, `/v1/bch/payments`, or `/v1/xmr/payments` route.
-4. The customer sees asset-specific payment instructions on the order received page.
-5. Manatee monitors the payment lifecycle and sends signed webhook events to the shop.
-6. The plugin verifies signature, timestamp, event ID, payment ID, asset, network, and order mapping before mutation.
-7. WooCommerce order status and Manatee payment metadata are updated automatically.
-8. If a pending WooCommerce order is cancelled, the plugin asks Manatee to cancel the pending payment. Payments already detected on-chain are left for manual review.
-9. The order received page polls the shop for verified status updates using the WooCommerce order key.
+* Classic checkout, Checkout Blocks and WooCommerce HPOS support.
+* Test mode for BTC/BCH Testnet4 and XMR Stagenet; Live mode for Mainnet.
+* Exact satoshi/piconero amounts, wallet links, QR codes and payment status polling.
+* XMR availability checks for a configured, synchronized receive wallet.
+* Timestamped webhook signatures, payment/asset/network checks and per-order update locks.
+* Cancellation of pending payments when an order is cancelled.
+* Account usage and webhook capacity shown in gateway settings.
 
 == Installation ==
 
-1. Upload the `manatee-bitcoin-payments` folder to `/wp-content/plugins/`.
-2. Activate the plugin in WordPress.
-3. Make sure WooCommerce is installed and active.
-4. Go to WooCommerce > Settings > Payments.
-5. Enable "Crypto via Manatee".
+1. Install and activate WooCommerce.
+2. Upload the plugin ZIP through Plugins > Add New, or copy `manatee-bitcoin-payments` to `/wp-content/plugins/`.
+3. Activate Manatee Crypto Gateway.
+4. Open WooCommerce > Settings > Payments > Crypto via Manatee and configure the gateway.
 
 == Setup ==
 
@@ -73,7 +50,6 @@ Before accepting payments, configure the gateway in WooCommerce > Settings > Pay
 * Order Status When Confirmed: choose the fallback status used after confirmation if WooCommerce cannot complete the payment automatically.
 
 The settings header shows remaining monthly confirmed mainnet payments and active webhook monitors by network. "Save, refresh and test connection" persists changed settings before sending a read-only `GET /v1/usage` request.
-The API key and webhook secret fields include reveal controls so an authorized WooCommerce administrator can verify the entered values before saving.
 
 == Test mode ==
 
@@ -83,18 +59,6 @@ When switching to Live mode, use a mainnet Manatee API key, review the webhook s
 
 == FAQ ==
 
-= Does Manatee hold customer funds? =
-
-No. The plugin is built for non-custodial BTC, BCH, and XMR payment flows. It does not hold funds or ask for wallet seeds or private keys.
-
-= Do I need to share my wallet seed or private key? =
-
-No. Never enter a wallet seed or private key into this plugin.
-
-= Can I test payments before going live? =
-
-Yes. Configure Test mode with one Test key for BTC/BCH Testnet4 and XMR Stagenet. In local Regtest, all three reuse one database-re-scoped key.
-
 = Why does checkout say that crypto payments are temporarily at capacity? =
 
 Each payment with a webhook occupies one concurrent-payment slot while it is pending or detected. BTC, BCH, and XMR in the same API-key environment share this capacity. A slot is released when the payment is confirmed, expired, or cancelled. Failed webhook delivery attempts do not consume additional slots.
@@ -103,17 +67,13 @@ Each payment with a webhook occupies one concurrent-payment slot while it is pen
 
 You can configure separate BTC, BCH, and XMR confirmation counts. XMR accepts 10–60 confirmations; BTC/BCH retain their existing 1–6 range. The plugin sends the selected asset's value when creating a payment.
 
-= What happens when a transaction is first detected? =
+= When does the order become paid? =
 
-Manatee sends a signed event when a transaction is detected. The plugin verifies the event and applies the configured "Order Status When Detected" status.
-
-= What happens when a payment is confirmed? =
-
-Manatee sends a signed confirmation event. The plugin verifies the event, stores transaction metadata, and completes or updates the WooCommerce order.
+Detection applies the configured "Order Status When Detected" status. A signed confirmation event completes or updates the order. Confirmation after cancellation or failure records the payment for manual review without automatically fulfilling the order.
 
 = What happens if a payment expires or fails? =
 
-The plugin handles signed terminal events and can move the order to the configured unpaid or failed state without completing the payment.
+An expired payment cancels the unpaid order; a failed payment marks it failed. Neither event completes payment.
 
 = What happens if I cancel a WooCommerce order? =
 
@@ -123,14 +83,6 @@ If the payment is still pending, the plugin calls the matching asset cancellatio
 
 No. The plugin focuses on supported on-chain BTC, BCH, and XMR payments.
 
-= Does this plugin support WooCommerce HPOS? =
-
-Yes. The plugin declares WooCommerce custom order tables compatibility and uses WooCommerce CRUD methods for order metadata.
-
-= Does this plugin support Checkout Blocks? =
-
-Yes. The shared crypto method and BTC/BCH/XMR selector work in classic checkout and WooCommerce Checkout Blocks. XMR appears only when the selected Test, Live, or local Regtest readiness check succeeds.
-
 == Screenshots ==
 
 1. Gateway settings with usage, environment, protected API credentials, BTC/BCH/XMR controls, confirmations, and expiry.
@@ -139,27 +91,28 @@ Yes. The shared crypto method and BTC/BCH/XMR selector work in classic checkout 
 4. WooCommerce order details showing Manatee payment metadata.
 5. WooCommerce logs and status feedback for Manatee API and webhook events.
 
-== Privacy / Data Sent to Manatee API ==
-
-When a customer selects BTC, BCH, or XMR, the plugin sends the WooCommerce fiat amount, currency, webhook URL, required confirmation count, expiry window, underpayment tolerance, and order reference to the corresponding Manatee API route. For XMR, the plugin first reads a minimal API-key-scoped readiness result; it does not receive a view key or wallet address from that check.
-
-The WooCommerce order stores asset, network, Manatee payment ID, payment address, pricing metadata, environment mode, status, transaction ID, confirmations, and expiry. BTC/BCH amounts are stored in satoshis; XMR amounts are stored exactly in piconero.
-
-Webhook events are verified with the `X-Manatee-Signature`, `X-Manatee-Timestamp`, and `X-Manatee-Event-Id` headers before order mutation.
-
 == External services ==
 
-This plugin connects to the Manatee Payment API to create and verify non-custodial BTC, BCH, and XMR payments for WooCommerce orders.
+This plugin connects to the Manatee Payment API. Payment requests send the fiat amount and currency, webhook URL, confirmation count, expiry, underpayment tolerance and order reference. Billing names, customer email/postal addresses and cart contents are not sent by the plugin.
 
-When a customer chooses an asset, the plugin sends the order amount, currency, webhook URL, required confirmations, expiry, tolerance, and reference to the asset-specific API route. The API returns asset, network, payment ID, address, exact atomic amount, exchange-rate metadata, expiry, and status. BTC/BCH use satoshis; XMR uses piconero.
+Manatee returns the receiving address, payment ID, asset/network, exact amount, pricing metadata, expiry and status. These are stored in WooCommerce order metadata, along with transaction IDs and confirmations from webhooks. BTC/BCH use satoshis; XMR uses piconero. Uninstall retains order metadata.
 
-The settings screen sends a briefly cached read-only usage request, and the merchant can refresh it with the connection-test action. When a pending order is cancelled, the plugin may send an asset-scoped cancellation request. Manatee sends signed webhook events back to update the order after detection or confirmation.
+The plugin also reads account usage and XMR wallet readiness, and sends cancellation requests for pending payments. XMR readiness returns configuration/synchronization state, not a view key. QR codes are generated locally.
 
-This service is provided by Manatee.
+API keys and webhook secrets are stored in WordPress gateway settings without plugin-level encryption. Protect database access and backups. Use HTTPS for public API and webhook URLs; HTTP is accepted for local development and is not blocked automatically in Live mode.
 
+Service provider: Manatee
 Privacy Policy: https://manatee-api.io/privacy-policy
 
 == Changelog ==
+
+= 0.4.3 =
+
+* Fixes QR format placement and Reed-Solomon error correction so payment QR codes decode correctly.
+* Requires timestamped webhook signatures; legacy body-only signatures are rejected.
+* Serializes webhook updates per order and requests retries while an order is busy.
+* Requires the webhook event type in the signed JSON body.
+* Adds the complete GPL license to the plugin package.
 
 = 0.4.2 =
 
@@ -220,6 +173,10 @@ Privacy Policy: https://manatee-api.io/privacy-policy
 * Added WooCommerce HPOS compatibility.
 
 == Upgrade Notice ==
+
+= 0.4.3 =
+
+Fixes payment QR codes and serializes webhook updates. Custom webhook senders must supply timestamped signatures and the event type in the signed JSON body. Delivery workers must retry HTTP 503 responses.
 
 = 0.4.2 =
 

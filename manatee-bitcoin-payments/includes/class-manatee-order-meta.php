@@ -8,26 +8,26 @@
 defined( 'ABSPATH' ) || exit;
 
 class Manatee_Order_Meta {
-	public const PAYMENT_INTENT_ID = '_manatee_payment_intent_id';
-	public const BITCOIN_ADDRESS   = '_manatee_bitcoin_address';
-	public const PAYMENT_ADDRESS   = self::BITCOIN_ADDRESS;
-	public const AMOUNT_SATS       = '_manatee_amount_sats';
-	public const AMOUNT_ATOMIC     = '_manatee_amount_atomic';
-	public const ATOMIC_UNIT       = '_manatee_atomic_unit';
-	public const PAYMENT_ASSET     = '_manatee_payment_asset';
-	public const PAYMENT_NETWORK   = '_manatee_payment_network';
-	public const PAYMENT_STATUS    = '_manatee_payment_status';
-	public const EXPIRES_AT        = '_manatee_expires_at';
-	public const TXID              = '_manatee_txid';
-	public const CONFIRMATIONS     = '_manatee_confirmations';
-	public const FIAT_AMOUNT       = '_manatee_fiat_amount';
-	public const CURRENCY          = '_manatee_currency';
-	public const EXCHANGE_RATE     = '_manatee_exchange_rate';
-	public const RATE_TIMESTAMP    = '_manatee_rate_timestamp';
-	public const PRICING_SOURCE    = '_manatee_pricing_source';
-	public const ENVIRONMENT_MODE  = '_manatee_environment_mode';
-	public const STOCK_REDUCED     = '_manatee_stock_reduced';
-	public const STOCK_RESTORED    = '_manatee_stock_restored';
+	public const PAYMENT_INTENT_ID        = '_manatee_payment_intent_id';
+	public const BITCOIN_ADDRESS          = '_manatee_bitcoin_address';
+	public const PAYMENT_ADDRESS          = self::BITCOIN_ADDRESS;
+	public const AMOUNT_SATS              = '_manatee_amount_sats';
+	public const AMOUNT_ATOMIC            = '_manatee_amount_atomic';
+	public const ATOMIC_UNIT              = '_manatee_atomic_unit';
+	public const PAYMENT_ASSET            = '_manatee_payment_asset';
+	public const PAYMENT_NETWORK          = '_manatee_payment_network';
+	public const PAYMENT_STATUS           = '_manatee_payment_status';
+	public const EXPIRES_AT               = '_manatee_expires_at';
+	public const TXID                     = '_manatee_txid';
+	public const CONFIRMATIONS            = '_manatee_confirmations';
+	public const FIAT_AMOUNT              = '_manatee_fiat_amount';
+	public const CURRENCY                 = '_manatee_currency';
+	public const EXCHANGE_RATE            = '_manatee_exchange_rate';
+	public const RATE_TIMESTAMP           = '_manatee_rate_timestamp';
+	public const PRICING_SOURCE           = '_manatee_pricing_source';
+	public const ENVIRONMENT_MODE         = '_manatee_environment_mode';
+	public const STOCK_REDUCED            = '_manatee_stock_reduced';
+	public const STOCK_RESTORED           = '_manatee_stock_restored';
 	public const CANCEL_REVIEW_NOTE_ADDED = '_manatee_cancel_review_note_added';
 
 	public static function get_payment_intent_id( WC_Order $order ): string {

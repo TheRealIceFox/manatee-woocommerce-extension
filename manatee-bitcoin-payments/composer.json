@@ -15,7 +15,10 @@
   "scripts": {
     "lint": "find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l",
     "test": "phpunit",
-    "phpcs": "phpcs"
+    "phpcs": [
+      "phpcs",
+      "phpcs --standard=phpcs-tests.xml.dist"
+    ]
   },
   "config": {
     "allow-plugins": {

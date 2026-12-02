@@ -64,19 +64,19 @@ class Manatee_Webhook_Controller {
 			return new WP_REST_Response( array( 'message' => __( 'Invalid order key.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) ), 403 );
 		}
 
-		$status        = sanitize_key( (string) $order->get_meta( Manatee_Order_Meta::PAYMENT_STATUS, true ) );
-		$confirmations = absint( $order->get_meta( Manatee_Order_Meta::CONFIRMATIONS, true ) );
-		$confirmation_label = $this->confirmation_label( $confirmations );
+		$status                        = sanitize_key( (string) $order->get_meta( Manatee_Order_Meta::PAYMENT_STATUS, true ) );
+		$confirmations                 = absint( $order->get_meta( Manatee_Order_Meta::CONFIRMATIONS, true ) );
+		$confirmation_label            = $this->confirmation_label( $confirmations );
 		$order_cancelled_after_payment = $order->has_status( 'cancelled' )
 			&& in_array( $status, array( 'detected', 'confirmed' ), true );
 
 		return new WP_REST_Response(
 			array(
-				'payment_status' => '' !== $status ? $status : 'pending',
-				'status_label'   => $this->status_label( $status ),
-				'confirmations'  => $confirmations,
-				'confirmation_label' => $confirmation_label,
-				'is_terminal'    => in_array( $status, array( 'confirmed', 'expired', 'cancelled', 'failed' ), true ),
+				'payment_status'                => '' !== $status ? $status : 'pending',
+				'status_label'                  => $this->status_label( $status ),
+				'confirmations'                 => $confirmations,
+				'confirmation_label'            => $confirmation_label,
+				'is_terminal'                   => in_array( $status, array( 'confirmed', 'expired', 'cancelled', 'failed' ), true ),
 				'order_cancelled_after_payment' => $order_cancelled_after_payment,
 			),
 			200
@@ -95,7 +95,7 @@ class Manatee_Webhook_Controller {
 			return new WP_REST_Response( array( 'message' => __( 'Invalid JSON.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) ), 400 );
 		}
 
-		$event_id = sanitize_text_field(
+		$event_id    = sanitize_text_field(
 			$this->first_non_empty(
 				(string) $request->get_header( 'x-manatee-event-id' ),
 				(string) $request->get_header( 'x-event-id' )
@@ -107,12 +107,12 @@ class Manatee_Webhook_Controller {
 				(string) $request->get_header( 'x-event-type' )
 			)
 		);
-		$body_type = empty( $event['type'] ) ? '' : sanitize_text_field( (string) $event['type'] );
+		$body_type   = empty( $event['type'] ) ? '' : sanitize_text_field( (string) $event['type'] );
 		if ( '' !== $header_type && '' !== $body_type && $header_type !== $body_type ) {
 			return new WP_REST_Response( array( 'message' => __( 'Webhook event type mismatch.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) ), 400 );
 		}
-		$type     = $this->first_non_empty( $header_type, $body_type );
-		$data     = isset( $event['data'] ) && is_array( $event['data'] ) ? $event['data'] : array();
+		$type = $body_type;
+		$data = isset( $event['data'] ) && is_array( $event['data'] ) ? $event['data'] : array();
 
 		if ( '' === $event_id || '' === $type || empty( $data['payment_id'] ) ) {
 			return new WP_REST_Response( array( 'message' => __( 'Missing required webhook fields.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) ), 400 );
@@ -128,12 +128,45 @@ class Manatee_Webhook_Controller {
 			return new WP_REST_Response( array( 'message' => __( 'Event already processed.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) ), 200 );
 		}
 
-		$order = $this->find_order( $data );
-		if ( ! $order ) {
+		$order_id = $this->find_order_id( $data );
+		if ( 0 === $order_id ) {
 			$this->logger->warning( 'Manatee webhook order was not found.', array( 'event_id' => $event_id ) );
 			return new WP_REST_Response( array( 'message' => __( 'Order not found.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) ), 404 );
 		}
 
+		if ( ! Manatee_Webhook_Lock::acquire( $order_id ) ) {
+			return new WP_REST_Response( array( 'message' => __( 'Order update is busy. Retry delivery.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) ), 503 );
+		}
+
+		try {
+			// Another delivery may have completed between the initial check and lock acquisition.
+			if ( get_transient( $dedupe_key ) ) {
+				return new WP_REST_Response( array( 'message' => __( 'Event already processed.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) ), 200 );
+			}
+
+			// Load order state only after acquisition; pre-lock reads could be stale.
+			$order = wc_get_order( $order_id );
+			if ( ! $order instanceof WC_Order ) {
+				return new WP_REST_Response( array( 'message' => __( 'Order not found.', 'manatee-bitcoin-payment-gateway-for-woocommerce' ) ), 404 );
+			}
+			$order->read_meta_data( true );
+
+			return $this->process_locked_event( $order, $type, $data, $event_id, $dedupe_key );
+		} finally {
+			Manatee_Webhook_Lock::release( $order_id );
+		}
+	}
+
+	/**
+	 * Validate and apply an event after acquiring the order lock.
+	 *
+	 * @param WC_Order $order Freshly loaded order.
+	 * @param string   $type Authenticated event type.
+	 * @param array    $data Authenticated event data.
+	 * @param string   $event_id Delivery identifier.
+	 * @param string   $dedupe_key Transient key for completed delivery.
+	 */
+	private function process_locked_event( WC_Order $order, string $type, array $data, string $event_id, string $dedupe_key ): WP_REST_Response {
 		$payment_intent_id = sanitize_text_field( (string) $data['payment_id'] );
 		$stored_intent_id  = Manatee_Order_Meta::get_payment_intent_id( $order );
 
@@ -153,9 +186,9 @@ class Manatee_Webhook_Controller {
 			$this->logger->error(
 				'Manatee webhook rejected because the payment intent did not match the order.',
 				array(
-					'event_id'                 => $event_id,
-					'order_id'                 => $order->get_id(),
-					'stored_payment_intent_id' => $stored_intent_id,
+					'event_id'                  => $event_id,
+					'order_id'                  => $order->get_id(),
+					'stored_payment_intent_id'  => $stored_intent_id,
 					'webhook_payment_intent_id' => $payment_intent_id,
 				)
 			);
@@ -191,23 +224,12 @@ class Manatee_Webhook_Controller {
 		$timestamp = trim( (string) $request->get_header( 'x-manatee-timestamp' ) );
 		$signature = trim( (string) $request->get_header( 'x-manatee-signature' ) );
 
-		if ( '' !== $timestamp || '' !== $signature ) {
-			if ( '' === $timestamp || '' === $signature ) {
-				return false;
-			}
-
-			foreach ( $secrets as $secret ) {
-				if ( $this->is_timestamped_signature_valid( $secret, $signature, $timestamp, $raw_body ) ) {
-					return true;
-				}
-			}
-
+		if ( '' === $timestamp || '' === $signature ) {
 			return false;
 		}
 
-		$legacy_signature = trim( (string) $request->get_header( 'x-signature' ) );
 		foreach ( $secrets as $secret ) {
-			if ( $this->is_body_signature_valid( $secret, $legacy_signature, $raw_body ) ) {
+			if ( $this->is_timestamped_signature_valid( $secret, $signature, $timestamp, $raw_body ) ) {
 				return true;
 			}
 		}
@@ -223,13 +245,13 @@ class Manatee_Webhook_Controller {
 	 * @return array<int,string>
 	 */
 	private function get_webhook_secrets( string $raw_body ): array {
-		$event = json_decode( $raw_body, true );
-		$asset = is_array( $event ) && isset( $event['data'] ) && is_array( $event['data'] )
+		$event         = json_decode( $raw_body, true );
+		$asset         = is_array( $event ) && isset( $event['data'] ) && is_array( $event['data'] )
 			? sanitize_key( (string) ( $event['data']['asset'] ?? '' ) )
 			: '';
-		$default_secret = trim( (string) ( $this->settings['webhook_secret'] ?? '' ) );
+		$shared_secret = trim( (string) ( $this->settings['webhook_secret'] ?? '' ) );
 
-		$secrets = '' === $default_secret ? array() : array( $default_secret );
+		$secrets = '' === $shared_secret ? array() : array( $shared_secret );
 		if ( Manatee_Assets::XMR === $asset ) {
 			// Accept a previously stored XMR-only secret during migration. New
 			// settings expose only the shared environment secret.
@@ -283,16 +305,13 @@ class Manatee_Webhook_Controller {
 		return '';
 	}
 
-	private function find_order( array $data ): ?WC_Order {
+	private function find_order_id( array $data ): int {
 		if ( ! empty( $data['order_id'] ) ) {
-			$order = wc_get_order( absint( $data['order_id'] ) );
-			if ( $order ) {
-				return $order;
-			}
+			return absint( $data['order_id'] );
 		}
 
 		if ( empty( $data['payment_id'] ) ) {
-			return null;
+			return 0;
 		}
 
 		$orders = wc_get_orders(
@@ -300,11 +319,11 @@ class Manatee_Webhook_Controller {
 				'limit'      => 1,
 				'meta_key'   => Manatee_Order_Meta::PAYMENT_INTENT_ID,
 				'meta_value' => sanitize_text_field( (string) $data['payment_id'] ),
-				'return'     => 'objects',
+				'return'     => 'ids',
 			)
 		);
 
-		return ! empty( $orders ) && $orders[0] instanceof WC_Order ? $orders[0] : null;
+		return ! empty( $orders ) ? absint( $orders[0] ) : 0;
 	}
 
 	private function validate_event_scope( WC_Order $order, array $data ): ?WP_REST_Response {
@@ -319,7 +338,7 @@ class Manatee_Webhook_Controller {
 			$this->logger->error(
 				'Manatee webhook rejected because the asset did not match the order.',
 				array(
-					'order_id'    => $order->get_id(),
+					'order_id'     => $order->get_id(),
 					'stored_asset' => $stored_asset,
 					'event_asset'  => $event_asset,
 				)
@@ -337,7 +356,7 @@ class Manatee_Webhook_Controller {
 			$this->logger->error(
 				'Manatee webhook rejected because the network did not match the order.',
 				array(
-					'order_id'      => $order->get_id(),
+					'order_id'       => $order->get_id(),
 					'stored_network' => $stored_network,
 					'event_network'  => $event_network,
 				)
@@ -364,9 +383,9 @@ class Manatee_Webhook_Controller {
 	}
 
 	private function apply_event_to_order( WC_Order $order, string $type, array $data ): bool {
-		$status        = $this->status_from_event_type( $type );
-		$txid          = isset( $data['txid'] ) ? sanitize_text_field( (string) $data['txid'] ) : '';
-		$confirmations = isset( $data['confirmations'] ) ? absint( $data['confirmations'] ) : 0;
+		$status         = $this->status_from_event_type( $type );
+		$txid           = isset( $data['txid'] ) ? sanitize_text_field( (string) $data['txid'] ) : '';
+		$confirmations  = isset( $data['confirmations'] ) ? absint( $data['confirmations'] ) : 0;
 		$current_status = sanitize_key( (string) $order->get_meta( Manatee_Order_Meta::PAYMENT_STATUS, true ) );
 
 		if ( $current_status === $status ) {
@@ -478,7 +497,7 @@ class Manatee_Webhook_Controller {
 
 	private function handle_detected( WC_Order $order, string $txid ): void {
 		$asset_label = Manatee_Assets::label( Manatee_Order_Meta::get_asset( $order ) );
-		$note = '' !== $txid
+		$note        = '' !== $txid
 			? sprintf(
 				/* translators: 1: cryptocurrency name, 2: transaction id. */
 				__( '%1$s payment detected. TXID: %2$s', 'manatee-bitcoin-payment-gateway-for-woocommerce' ),
@@ -577,17 +596,17 @@ class Manatee_Webhook_Controller {
 		return str_replace( 'payment.', '', $type );
 	}
 
-	private function get_order_status_setting( string $key, string $default ): string {
-		return $this->normalize_order_status_for_update( $this->settings[ $key ] ?? $default, $default );
+	private function get_order_status_setting( string $key, string $fallback_status ): string {
+		return $this->normalize_order_status_for_update( $this->settings[ $key ] ?? $fallback_status, $fallback_status );
 	}
 
-	private function normalize_order_status_for_update( $status, string $default ): string {
+	private function normalize_order_status_for_update( $status, string $fallback_status ): string {
 		$status = sanitize_key( (string) $status );
 		$status = preg_replace( '/^wc-/', '', $status );
 		if ( ! is_string( $status ) || '' === $status ) {
-			return $default;
+			return $fallback_status;
 		}
 
-		return array_key_exists( 'wc-' . $status, wc_get_order_statuses() ) ? $status : $default;
+		return array_key_exists( 'wc-' . $status, wc_get_order_statuses() ) ? $status : $fallback_status;
 	}
 }

@@ -77,7 +77,7 @@ class Manatee_QR_Code {
 	private static function matrix( string $payload ): array {
 		$unpacked_bytes = unpack( 'C*', $payload );
 		$bytes          = is_array( $unpacked_bytes ) ? array_values( $unpacked_bytes ) : array();
-		$version = self::select_version( count( $bytes ) );
+		$version        = self::select_version( count( $bytes ) );
 		if ( 0 === $version ) {
 			return array();
 		}
@@ -125,12 +125,14 @@ class Manatee_QR_Code {
 
 		$max_bits = $capacity * 8;
 		self::append_bits( $bits, 0, min( 4, $max_bits - count( $bits ) ) );
-		while ( 0 !== count( $bits ) % 8 ) {
+		$padding_bits = ( 8 - count( $bits ) % 8 ) % 8;
+		for ( $i = 0; $i < $padding_bits; $i++ ) {
 			$bits[] = 0;
 		}
 
 		$codewords = array();
-		for ( $i = 0; $i < count( $bits ); $i += 8 ) {
+		$bit_count = count( $bits );
+		for ( $i = 0; $i < $bit_count; $i += 8 ) {
 			$value = 0;
 			for ( $j = 0; $j < 8; $j++ ) {
 				$value = ( $value << 1 ) | $bits[ $i + $j ];
@@ -138,7 +140,8 @@ class Manatee_QR_Code {
 			$codewords[] = $value;
 		}
 
-		for ( $pad = 0; count( $codewords ) < $capacity; $pad++ ) {
+		$padding_codewords = $capacity - count( $codewords );
+		for ( $pad = 0; $pad < $padding_codewords; $pad++ ) {
 			$codewords[] = 0 === $pad % 2 ? 0xec : 0x11;
 		}
 
@@ -216,8 +219,9 @@ class Manatee_QR_Code {
 		for ( $i = 0; $i < $degree; $i++ ) {
 			$next = array_fill( 0, count( $result ) + 1, 0 );
 			foreach ( $result as $j => $coef ) {
-				$next[ $j ]     ^= self::gf_multiply( $coef, self::gf_pow( 2, $i ) );
-				$next[ $j + 1 ] ^= $coef;
+				// Store coefficients from highest degree to constant, as used by division.
+				$next[ $j ]     ^= $coef;
+				$next[ $j + 1 ] ^= self::gf_multiply( $coef, self::gf_pow( 2, $i ) );
 			}
 			$result = $next;
 		}
@@ -347,7 +351,7 @@ class Manatee_QR_Code {
 
 		for ( $right = $size - 1; $right >= 1; $right -= 2 ) {
 			if ( 6 === $right ) {
-				$right--;
+				--$right;
 			}
 			for ( $vert = 0; $vert < $size; $vert++ ) {
 				$row = $upward ? $size - 1 - $vert : $vert;
@@ -361,7 +365,7 @@ class Manatee_QR_Code {
 						$dark = ! $dark;
 					}
 					$matrix[ $row ][ $col ] = $dark;
-					$bit_index++;
+					++$bit_index;
 				}
 			}
 			$upward = ! $upward;
@@ -376,21 +380,22 @@ class Manatee_QR_Code {
 		$size   = count( $matrix );
 		$format = self::format_bits();
 
+		// Coordinates are row, column. The two format copies are not symmetric.
 		for ( $i = 0; $i <= 5; $i++ ) {
-			self::set_function( $matrix, $reserved, 8, $i, self::bit( $format, $i ) );
+			self::set_function( $matrix, $reserved, $i, 8, self::bit( $format, $i ) );
 		}
-		self::set_function( $matrix, $reserved, 8, 7, self::bit( $format, 6 ) );
+		self::set_function( $matrix, $reserved, 7, 8, self::bit( $format, 6 ) );
 		self::set_function( $matrix, $reserved, 8, 8, self::bit( $format, 7 ) );
-		self::set_function( $matrix, $reserved, 7, 8, self::bit( $format, 8 ) );
+		self::set_function( $matrix, $reserved, 8, 7, self::bit( $format, 8 ) );
 		for ( $i = 9; $i < 15; $i++ ) {
-			self::set_function( $matrix, $reserved, 14 - $i, 8, self::bit( $format, $i ) );
+			self::set_function( $matrix, $reserved, 8, 14 - $i, self::bit( $format, $i ) );
 		}
 
 		for ( $i = 0; $i < 8; $i++ ) {
-			self::set_function( $matrix, $reserved, $size - 1 - $i, 8, self::bit( $format, $i ) );
+			self::set_function( $matrix, $reserved, 8, $size - 1 - $i, self::bit( $format, $i ) );
 		}
 		for ( $i = 8; $i < 15; $i++ ) {
-			self::set_function( $matrix, $reserved, 8, $size - 15 + $i, self::bit( $format, $i ) );
+			self::set_function( $matrix, $reserved, $size - 15 + $i, 8, self::bit( $format, $i ) );
 		}
 	}
 
@@ -398,8 +403,8 @@ class Manatee_QR_Code {
 	 * Build the BCH-protected format bits for EC level L and mask 0.
 	 */
 	private static function format_bits(): int {
-		$data = 0b01000; // Error correction level L, mask pattern 0.
-		$bits = $data << 10;
+		$data      = 0b01000; // Error correction level L, mask pattern 0.
+		$bits      = $data << 10;
 		$generator = 0b10100110111;
 
 		for ( $i = 14; $i >= 10; $i-- ) {

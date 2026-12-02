@@ -28,7 +28,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
 
       - name: Validate Composer manifest
         run: composer validate --strict
@@ -38,6 +38,9 @@ jobs:
 
       - name: Audit Composer dependencies
         run: composer audit --locked
+
+      - name: Coding standards
+        run: composer phpcs
 
       - name: PHP lint
         run: composer lint

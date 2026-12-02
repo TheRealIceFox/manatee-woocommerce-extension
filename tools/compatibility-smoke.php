@@ -102,7 +102,12 @@ $poll = static function ( WC_Order $order, string $key ): WP_REST_Response {
 	return rest_do_request( $request );
 };
 $event = static function ( WC_Order $order, string $asset, string $type, string $event_id, bool $valid = true ): WP_REST_Response {
-	$body = wp_json_encode( array( 'type' => $type, 'data' => array( 'order_id' => $order->get_id(), 'payment_id' => Manatee_Order_Meta::get_payment_intent_id( $order ), 'asset' => $asset, 'network' => 'xmr' === $asset ? 'stagenet' : 'testnet', 'status' => substr( $type, 8 ), 'txid' => str_repeat( 'a', 64 ), 'confirmations' => 12 ) ) );
+	$payload = array( 'type' => $type, 'data' => array( 'order_id' => $order->get_id(), 'payment_id' => Manatee_Order_Meta::get_payment_intent_id( $order ), 'asset' => $asset, 'network' => 'xmr' === $asset ? 'stagenet' : 'testnet', 'status' => substr( $type, 8 ), 'txid' => str_repeat( 'a', 64 ), 'confirmations' => 12 ) );
+	// Exercise payment-ID fallback lookup in the real data store for BTC.
+	if ( 'btc' === $asset ) {
+		unset( $payload['data']['order_id'] );
+	}
+	$body = wp_json_encode( $payload );
 	$timestamp = (string) time();
 	$request = new WP_REST_Request( 'POST', '/manatee/v1/webhook' );
 	$request->set_body( $body );
@@ -144,6 +149,17 @@ foreach ( array( 'btc', 'bch', 'xmr' ) as $asset ) {
 	$id = wp_generate_uuid4();
 	$check( 401 === $event( $order, $asset, 'payment.confirmed', $id, false )->get_status(), $asset . ': invalid signature rejected' );
 	$check( ! wc_get_order( $order->get_id() )->is_paid(), $asset . ': invalid webhook leaves order unpaid' );
+	// A separate database connection represents a concurrent webhook worker.
+	$lock_name = Manatee_Webhook_Lock::name( $order->get_id() );
+	$other_db = new wpdb( DB_USER, DB_PASSWORD, DB_NAME, DB_HOST );
+	$check( '1' === (string) $other_db->get_var( $other_db->prepare( 'SELECT GET_LOCK(%s, 0)', $lock_name ) ), $asset . ': competing connection holds order lock' );
+	try {
+		$check( 503 === $event( $order, $asset, 'payment.confirmed', $id )->get_status(), $asset . ': concurrent delivery requests retry' );
+		$check( ! wc_get_order( $order->get_id() )->is_paid(), $asset . ': busy order remains unpaid' );
+	} finally {
+		$other_db->get_var( $other_db->prepare( 'SELECT RELEASE_LOCK(%s)', $lock_name ) );
+		$other_db->close();
+	}
 	$confirmed_response = $event( $order, $asset, 'payment.confirmed', $id );
 	$check( 200 === $confirmed_response->get_status(), $asset . ': signed confirmation accepted (' . $confirmed_response->get_status() . ': ' . wp_json_encode( $confirmed_response->get_data() ) . ')' );
 	$order = wc_get_order( $order->get_id() );
