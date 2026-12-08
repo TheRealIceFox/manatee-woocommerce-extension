@@ -29,13 +29,14 @@ class Manatee_API_Client {
 		$response      = wp_remote_post(
 			$this->build_url( $endpoint_path ),
 			array(
-				'timeout' => 20,
-				'headers' => array(
+				'timeout'     => 20,
+				'redirection' => 0,
+				'headers'     => array(
 					'Authorization'   => 'Bearer ' . $this->api_key,
 					'Content-Type'    => 'application/json',
 					'Idempotency-Key' => sanitize_text_field( $idempotency_key ),
 				),
-				'body'    => wp_json_encode( $payload ),
+				'body'        => wp_json_encode( $payload ),
 			)
 		);
 
@@ -90,8 +91,9 @@ class Manatee_API_Client {
 		$response      = wp_remote_get(
 			$this->build_url( $endpoint_path ),
 			array(
-				'timeout' => 20,
-				'headers' => array(
+				'timeout'     => 20,
+				'redirection' => 0,
+				'headers'     => array(
 					'Authorization' => 'Bearer ' . $this->api_key,
 				),
 			)
@@ -110,12 +112,13 @@ class Manatee_API_Client {
 		$response      = wp_remote_post(
 			$this->build_url( $endpoint_path ),
 			array(
-				'timeout' => 20,
-				'headers' => array(
+				'timeout'     => 20,
+				'redirection' => 0,
+				'headers'     => array(
 					'Authorization' => 'Bearer ' . $this->api_key,
 					'Content-Type'  => 'application/json',
 				),
-				'body'    => '{}',
+				'body'        => '{}',
 			)
 		);
 
@@ -141,8 +144,9 @@ class Manatee_API_Client {
 		$response      = wp_remote_get(
 			$this->build_url( $endpoint_path ),
 			array(
-				'timeout' => 20,
-				'headers' => array(
+				'timeout'     => 20,
+				'redirection' => 0,
+				'headers'     => array(
 					'Authorization' => 'Bearer ' . $this->api_key,
 				),
 			)
@@ -161,8 +165,9 @@ class Manatee_API_Client {
 		$response      = wp_remote_get(
 			$this->build_url( $endpoint_path ),
 			array(
-				'timeout' => 10,
-				'headers' => array(
+				'timeout'     => 10,
+				'redirection' => 0,
+				'headers'     => array(
 					'Authorization' => 'Bearer ' . $this->api_key,
 				),
 			)
@@ -206,7 +211,7 @@ class Manatee_API_Client {
 	}
 
 	/**
-	 * Accept only absolute HTTP(S) API base URLs without credentials, query, or fragment.
+	 * Accept HTTPS, with an explicit test-only exception for local HTTP development.
 	 *
 	 * @param string $api_base_url Configured API base URL.
 	 */
@@ -222,6 +227,15 @@ class Manatee_API_Client {
 		$host   = (string) ( $parts['host'] ?? '' );
 		if ( ! in_array( $scheme, array( 'http', 'https' ), true ) || '' === $host ) {
 			return '';
+		}
+		if ( 'http' === $scheme ) {
+			$settings           = get_option( 'woocommerce_manatee_bitcoin_settings', array() );
+			$test_mode          = is_array( $settings ) && 'test' === ( $settings['environment_mode'] ?? '' );
+			$local_host         = in_array( strtolower( $host ), array( 'localhost', '127.0.0.1', 'host.docker.internal' ), true );
+			$local_http_enabled = defined( 'MANATEE_ALLOW_INSECURE_LOCAL_API' ) && true === MANATEE_ALLOW_INSECURE_LOCAL_API;
+			if ( ! $local_http_enabled || ! $test_mode || ! $local_host ) {
+				throw new RuntimeException( 'Manatee API requires HTTPS. Local HTTP requires test mode and MANATEE_ALLOW_INSECURE_LOCAL_API.' );
+			}
 		}
 
 		foreach ( array( 'user', 'pass', 'query', 'fragment' ) as $disallowed_part ) {
