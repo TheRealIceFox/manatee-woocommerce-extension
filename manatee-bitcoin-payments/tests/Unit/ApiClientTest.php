@@ -44,6 +44,7 @@ final class ApiClientTest extends TestCase
         $request = $GLOBALS['manatee_test_http_requests'][0];
         self::assertSame('POST', $request['method']);
         self::assertSame('https://api.example.test/v1/btc/payments', $request['url']);
+        self::assertSame(0, $request['args']['redirection']);
         self::assertSame('Bearer api-secret', $request['args']['headers']['Authorization']);
         self::assertSame('idem-42', $request['args']['headers']['Idempotency-Key']);
         $payload = json_decode($request['args']['body'], true, 512, JSON_THROW_ON_ERROR);
@@ -150,6 +151,43 @@ final class ApiClientTest extends TestCase
         } finally {
             self::assertSame([], $GLOBALS['manatee_test_http_requests']);
         }
+    }
+
+    public function testHttpApiBaseUrlIsRejectedBeforeSendingCredentials(): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('requires HTTPS');
+
+        try {
+            new Manatee_API_Client('http://host.docker.internal:8080', 'api-secret', new Manatee_Logger(true));
+        } finally {
+            self::assertSame([], $GLOBALS['manatee_test_http_requests']);
+        }
+    }
+
+    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+    #[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
+    public function testLocalHttpRequiresExplicitOptInAndTestMode(): void
+    {
+        define('MANATEE_ALLOW_INSECURE_LOCAL_API', true);
+        $GLOBALS['manatee_test_options']['woocommerce_manatee_bitcoin_settings'] = ['environment_mode' => 'test'];
+
+        $client = new Manatee_API_Client('http://host.docker.internal:8080', 'local-key', new Manatee_Logger(true));
+        $client->get_usage();
+        self::assertSame('http://host.docker.internal:8080/v1/usage', $GLOBALS['manatee_test_http_requests'][0]['url']);
+        self::assertSame(0, $GLOBALS['manatee_test_http_requests'][0]['args']['redirection']);
+
+        try {
+            new Manatee_API_Client('http://api.example.test', 'local-key', new Manatee_Logger(true));
+            self::fail('Public HTTP must remain disabled.');
+        } catch (RuntimeException $exception) {
+            self::assertStringContainsString('requires HTTPS', $exception->getMessage());
+        }
+
+        $GLOBALS['manatee_test_options']['woocommerce_manatee_bitcoin_settings'] = ['environment_mode' => 'live'];
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('requires HTTPS');
+        new Manatee_API_Client('http://host.docker.internal:8080', 'live-key', new Manatee_Logger(true));
     }
 
     public function testPaymentOperationsRejectUnsupportedAsset(): void

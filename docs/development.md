@@ -38,8 +38,12 @@ Use `https://api.manatee-api.io` with Test credentials for the hosted API.
 Test mode selects BTC/BCH Testnet4 and XMR Stagenet. See the
 [plugin readme](../manatee-bitcoin-payments/readme.txt) for gateway settings.
 
-For an API on the host at port 8080, use `http://host.docker.internal:8080` from
-WordPress. A webhook worker on the host can reach the shop at
+For a local API on the host at port 8080, add
+`define( 'MANATEE_ALLOW_INSECURE_LOCAL_API', true );` to `wp-config.php`, select
+Test mode, and use `http://host.docker.internal:8080` from WordPress. This exception
+only permits `localhost`, `127.0.0.1`, and `host.docker.internal`; remove the
+constant outside local development. API redirects are not followed. A webhook
+worker on the host can reach the shop at
 `http://127.0.0.1:8181/index.php?rest_route=/manatee/v1/webhook` through the webhook
 URL override. A worker in Docker needs a reachable host address or public tunnel.
 With pretty permalinks, use the Default Webhook URL shown in settings.
