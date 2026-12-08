@@ -1,6 +1,6 @@
 # Manatee Crypto Payments for WooCommerce
 
-[![Source: 0.4.3 (unreleased)](https://img.shields.io/badge/source-0.4.3%20%28unreleased%29-grey?style=flat-square)](manatee-bitcoin-payments/readme.txt)
+[![Tests](https://github.com/TheRealIceFox/manatee-woocommerce-extension/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/TheRealIceFox/manatee-woocommerce-extension/actions/workflows/tests.yml)
 [![License: GPL-2.0-or-later](https://img.shields.io/badge/license-GPL--2.0--or--later-blue?style=flat-square)](LICENSE)
 [![Requires PHP 8.1+](https://img.shields.io/badge/PHP-8.1%2B-777BB4?style=flat-square&logo=php&logoColor=white)](manatee-bitcoin-payments/manatee-bitcoin-payments.php)
 [![Requires WordPress 6.5+](https://img.shields.io/badge/WordPress-6.5%2B-21759B?style=flat-square&logo=wordpress&logoColor=white)](manatee-bitcoin-payments/manatee-bitcoin-payments.php)
